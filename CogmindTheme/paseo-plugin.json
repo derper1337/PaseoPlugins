@@ -1,0 +1,10 @@
+{
+  "id": "cogmind-theme",
+  "name": "Cogmind Theme",
+  "description": "Cogmind military-terminal theme: phosphor cyan palette, CRT overlay, angular monospace type and hard square edges.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.22.4",
+    "app": ">=0.20.0"
+  }
+}

@@ -1,0 +1,321 @@
+import { Platform } from "react-native";
+import {
+  buildCogmindCss,
+  COGMIND_DEFAULTS,
+  COGMIND_IDS,
+  type CogmindSettings,
+} from "../shared/cogmind-css";
+
+// Sanctioned web-only module: the only place in the plugin that touches
+// browser APIs. Every export is a no-op on iOS and Android, where Paseo
+// renders through native views instead of the DOM.
+
+interface CogmindEl {
+  id: string;
+  setAttribute(name: string, value: string): void;
+  getAttribute(name: string): string | null;
+  removeAttribute(name: string): void;
+  appendChild<T>(node: T): T;
+  insertBefore<T>(node: T, before: unknown): T;
+  remove(): void;
+  style: Record<string, string>;
+  children: ArrayLike<CogmindEl>;
+  firstChild: CogmindEl | null;
+  firstElementChild: CogmindEl | null;
+  parentElement: CogmindEl | null;
+  closest(selector: string): CogmindEl | null;
+  querySelector(selector: string): CogmindEl | null;
+  scrollHeight: number;
+  clientHeight: number;
+}
+
+interface Computed {
+  backgroundColor: string;
+  position: string;
+  overflowY: string;
+}
+
+declare const document: {
+  head: { appendChild<T>(node: T): T };
+  // The overlay must live in the body: nothing inside <head> is ever rendered.
+  body: { appendChild<T>(node: T): T } | null;
+  createElement(tagName: string): CogmindEl & { innerHTML: string };
+  createTextNode(text: string): unknown;
+  getElementById(id: string): CogmindEl | null;
+  querySelectorAll(selector: string): ArrayLike<CogmindEl>;
+};
+declare const localStorage: {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+
+// v2: flicker now defaults to off; bumping the key resets saved settings once.
+export type { CogmindSettings } from "../shared/cogmind-css";
+export { COGMIND_DEFAULTS } from "../shared/cogmind-css";
+
+const LS_KEY = "cogmind-theme.settings.v2";
+
+export function isCogmindWeb(): boolean {
+  return Platform.OS === "web";
+}
+
+export function loadCogmindSettings(): CogmindSettings {
+  if (Platform.OS !== "web") return { ...COGMIND_DEFAULTS };
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return { ...COGMIND_DEFAULTS };
+    return { ...COGMIND_DEFAULTS, ...(JSON.parse(raw) as Partial<CogmindSettings>) };
+  } catch {
+    return { ...COGMIND_DEFAULTS };
+  }
+}
+
+export function saveCogmindSettings(settings: CogmindSettings): void {
+  if (Platform.OS !== "web") return;
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage may be unavailable (private mode); styling still applies live.
+  }
+}
+
+/** Module-level current settings so actions/toggles work outside React. */
+let current: CogmindSettings | null = null;
+let observer: { observe(target: unknown, options: unknown): void; disconnect(): void } | null = null;
+let scanTimer: ReturnType<typeof setTimeout> | null = null;
+
+function settings(): CogmindSettings {
+  if (!current) current = loadCogmindSettings();
+  return current;
+}
+
+export function applyCogmindStyles(next?: CogmindSettings): void {
+  if (Platform.OS !== "web") return;
+  current = next ?? loadCogmindSettings();
+  removeCogmindStyles();
+
+  const style = document.createElement("style");
+  style.id = COGMIND_IDS.style;
+  style.setAttribute("data-cogmind", "true");
+  style.appendChild(document.createTextNode(buildCogmindCss(current)));
+  document.head.appendChild(style);
+
+  if (current.crt) {
+    const overlay = document.createElement("div");
+    overlay.id = COGMIND_IDS.overlay;
+    overlay.setAttribute("aria-hidden", "true");
+    document.body?.appendChild(overlay);
+    startObserver();
+    if (current.rollBand) insertBands();
+  }
+}
+
+/** Re-measure live bands against their hosts and drop orphans whose host
+ * left the DOM (React re-rendered the container). */
+function refreshBands(): void {
+  const alive = new Set<string>();
+  for (const host of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.bandHost}]`))) {
+    const id = host.getAttribute(`data-${COGMIND_IDS.bandHost}`) || "";
+    alive.add(id);
+    const r = rect(host);
+    for (const band of Array.from(document.querySelectorAll(`[${COGMIND_IDS.bandFor}="${id}"]`))) {
+      band.style.top = `${Math.round(r.y)}px`;
+      band.style.left = `${Math.round(r.x)}px`;
+      band.style.width = `${Math.round(r.width)}px`;
+      band.style.height = `${Math.round(r.height)}px`;
+    }
+  }
+  for (const band of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.band}]`))) {
+    const id = band.getAttribute(COGMIND_IDS.bandFor) || "";
+    if (!alive.has(id)) band.remove();
+  }
+}
+
+export function removeCogmindStyles(): void {
+  if (Platform.OS !== "web") return;
+  observer?.disconnect();
+  observer = null;
+  if (scanTimer) clearTimeout(scanTimer);
+  scanTimer = null;
+  document.getElementById(COGMIND_IDS.style)?.remove();
+  document.getElementById(COGMIND_IDS.overlay)?.remove();
+  for (const el of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.band}]`))) {
+    el.remove();
+  }
+  for (const el of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.bandHost}]`))) {
+    el.removeAttribute(`data-${COGMIND_IDS.bandHost}`);
+  }
+}
+
+export function toggleCogmindEffect(key: keyof CogmindSettings): void {
+  const next = { ...settings(), [key]: !settings()[key] };
+  saveCogmindSettings(next);
+  applyCogmindStyles(next);
+}
+
+function computedStyle(el: CogmindEl): Computed {
+  try {
+    const gcs = (globalThis as unknown as { getComputedStyle?: (el: unknown) => Computed }).getComputedStyle;
+    return gcs ? gcs(el) : { backgroundColor: "", position: "", overflowY: "" };
+  } catch {
+    return { backgroundColor: "", position: "", overflowY: "" };
+  }
+}
+
+function rect(el: CogmindEl): { x: number; y: number; width: number; height: number } {
+  try {
+    const r = (el as unknown as { getBoundingClientRect?: () => { x: number; y: number; width: number; height: number } }).getBoundingClientRect?.();
+    if (r) return r;
+  } catch {
+    // ignore
+  }
+  return { x: 0, y: 0, width: 0, height: 0 };
+}
+
+function viewportH(): number {
+  try {
+    return (globalThis as { innerHeight?: number }).innerHeight ?? 900;
+  } catch {
+    return 900;
+  }
+}
+
+let bandSeq = 0;
+
+/** The band is a body-level FIXED element sized to its target container;
+ * the container itself is raised above it. Fixed = out of flow: the band can
+ * never stretch, push or reposition real content. */
+function attachBand(host: CogmindEl): void {
+  if (host.getAttribute(`data-${COGMIND_IDS.bandHost}`)) return;
+  const r = rect(host);
+  if (r.width < 120 || r.height < 80) return;
+  // Skip opaque containers: the band would be invisible behind them anyway.
+  const bg = computedStyle(host).backgroundColor;
+  if (/rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)$/.test(bg) && !/rgba\(/.test(bg)) return;
+
+  const id = String(++bandSeq);
+  host.setAttribute(`data-${COGMIND_IDS.bandHost}`, id);
+
+  const band = document.createElement("div");
+  band.setAttribute(`data-${COGMIND_IDS.band}`, "");
+  band.setAttribute(COGMIND_IDS.bandFor, id);
+  band.setAttribute("aria-hidden", "true");
+  band.style.top = `${Math.round(r.y)}px`;
+  band.style.left = `${Math.round(r.x)}px`;
+  band.style.width = `${Math.round(r.width)}px`;
+  band.style.height = `${Math.round(r.height)}px`;
+  const strip = document.createElement("div");
+  strip.setAttribute("data-cogmind-crt-bandstrip", "");
+  band.appendChild(strip);
+  document.body?.appendChild(band);
+}
+
+/** The band sweeps under the chat transcript, the composer and the sessions
+ * list — behind their content, never touching layout. */
+function insertBands(): void {
+  // 1. Chat transcript (and any other tall scroller).
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    const cs = computedStyle(el);
+    const r = rect(el);
+    if (
+      (cs.overflowY === "auto" || cs.overflowY === "scroll") &&
+      el.scrollHeight > el.clientHeight + 40 &&
+      el.clientHeight > 200 &&
+      r.width > 200
+    ) {
+      attachBand(el);
+    }
+  }
+
+  // 2. Composer: the container around the prompt textarea.
+  for (const el of Array.from(document.querySelectorAll("textarea"))) {
+    let host: CogmindEl | null = el.parentElement;
+    let guard = 0;
+    while (host && guard++ < 4) {
+      const r = rect(host);
+      if (r.width >= 260 && r.y > viewportH() * 0.55) {
+        attachBand(host);
+        break;
+      }
+      host = host.parentElement;
+    }
+  }
+
+  // 3. Sessions list: the tall column on the left with several rows.
+  let best: CogmindEl | null = null;
+  let bestChildren = 0;
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    const r = rect(el);
+    if (r.x <= 40 && r.height > 300 && el.children.length > bestChildren) {
+      bestChildren = el.children.length;
+      best = el;
+    }
+  }
+  if (best) attachBand(best);
+}
+
+const LABEL_RE = /^(thinking|думает|думание|выполнение команды|running command|command \()/i;
+const SCROLL_LABEL_RE =
+  /^(scroll to bottom|scroll to latest|промотать вниз|прокрутить вниз|к последнему сообщению|в (самый )?низ|в конец чата)/i;
+
+/** One decorative sweep over the live DOM: marks spinners, timeline labels
+ * and the scroll button. Marker attributes only — nothing is hidden,
+ * replaced or moved by JS. Debounced. */
+function decorate(): void {
+  // Scroll-to-bottom: ONLY a <button> whose own aria-label says so. Glyph
+  // matching is forbidden here: the same chevron-down path is used by the
+  // attachment, model and thinking pickers, and fixing those tears the
+  // composer apart.
+  for (const el of Array.from(document.querySelectorAll("button[aria-label]"))) {
+    if (el.getAttribute(`data-${COGMIND_IDS.scrollBtn}`)) continue;
+    const label = el.getAttribute("aria-label") || "";
+    if (!SCROLL_LABEL_RE.test(label.trim())) continue;
+    const r = rect(el);
+    if (r.width < 20 || r.width > 64 || r.height < 20 || r.height > 64) continue;
+    el.setAttribute(`data-${COGMIND_IDS.scrollBtn}`, "");
+  }
+
+  // Timeline status labels become telemetry readouts.
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    if (el.children.length !== 0 || el.getAttribute(`data-${COGMIND_IDS.label}`)) continue;
+    const text = (el as unknown as { textContent?: string }).textContent?.trim() ?? "";
+    if (text.length > 0 && text.length <= 48 && LABEL_RE.test(text)) {
+      el.setAttribute(`data-${COGMIND_IDS.label}`, "");
+    }
+  }
+
+  // Spinners: small JS-driven rotating elements.
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    const st = el.getAttribute("style");
+    if (!st || !st.includes("rotate")) continue;
+    const r = rect(el);
+    if (r.width === 0 || r.width > 32) continue;
+    el.setAttribute(`data-${COGMIND_IDS.spinner}`, "");
+  }
+}
+
+function scheduleDecorate(): void {
+  if (scanTimer) clearTimeout(scanTimer);
+  scanTimer = setTimeout(() => {
+    scanTimer = null;
+    try {
+      decorate();
+      if (settings().crt && settings().rollBand) {
+        insertBands();
+        refreshBands();
+      }
+    } catch {
+      // Decorations are cosmetic; never let a scan error propagate.
+    }
+  }, 150);
+}
+
+function startObserver(): void {
+  if (observer) return;
+  const ctor = (globalThis as { MutationObserver?: new (cb: () => void) => { observe(target: unknown, options: unknown): void; disconnect(): void } })
+    .MutationObserver;
+  if (!ctor) return;
+  observer = new ctor(scheduleDecorate);
+  observer.observe(document.body ?? document, { childList: true, subtree: true });
+  scheduleDecorate();
+}

@@ -1,0 +1,41 @@
+# Cogmind Theme
+
+A Paseo theme plugin that reshapes the interface into the military AI-terminal
+aesthetic of Grid Sage Games' Cogmind: deep black-green surfaces, thin
+phosphor-green frames, pale green monospace text and hard square edges, with
+an optional CRT layer on top.
+
+## What it does
+
+- **Cogmind Terminal theme** (Settings → Appearance): a dark P1-phosphor
+  palette built around near-black green backgrounds, green borders and a
+  bright green accent. Paseo derives status, diff, syntax and terminal colors
+  from it.
+- **CRT overlay** (web/desktop): scanlines, a faint RGB aperture grille, a
+  corner vignette, an optional phosphor shimmer and a slow rolling scan band.
+- **Angular monospace type** (web/desktop): JetBrains Mono (variable weight),
+  chosen for its sharp letterforms and full Cyrillic support. The font is
+  inlined in the plugin, so nothing loads from the network.
+- **Square corners** (web/desktop): every border radius is removed, matching
+  Cogmind's hard-edged panels.
+
+## How it works
+
+The theme itself is pure data contributed through the plugin API. The CRT and
+typography layer is a stylesheet plus a fixed, non-interactive overlay element
+injected on web clients only; native mobile clients get the colors without the
+CRT effects. Toggles live in Settings → Plugins → Cogmind Theme and are stored
+per device, so the look is restored on every reload without opening settings.
+
+## Setup
+
+Enable plugins on the host, install the plugin, then pick **Cogmind Terminal**
+under Settings → Appearance. No accounts or external tools are involved.
+
+## Capabilities and limits
+
+- The CRT overlay, font and corner styles apply to the app running in a
+  browser or the desktop app; phones and tablets receive the color theme only.
+- All processing is local. Nothing is sent anywhere.
+- Settings persist per device in local storage. Resetting the settings or
+  disabling the plugin returns the interface to the previous appearance.
