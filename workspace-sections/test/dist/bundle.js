@@ -35572,6 +35572,7 @@
     { id: "wks_fe378dca690ced20", name: "Add collapsible workspace sidebar dividers", project: "PaseoPlugins", indicator: "running", section: null },
     { id: "wks_7a7516914f231c5a", name: "fs-tree-sidebar", project: "PaseoPlugins", indicator: "done", section: null, pinned: true },
     { id: "wks_10c473ebbc3b2386", name: "Adjust cogmindTheme colors", project: "CogmindTheme", indicator: "done", section: null },
+    { id: "wks_demo_error", name: "Add collapsible workspace sidebar dividers (demo)", project: "PaseoPlugins", indicator: "done", section: null },
     { id: "wks_13eaf1312a1f55bf", name: "Create simple Node.js file in project", project: "agent-loop-tryOut", indicator: "done", section: null }
   ];
   var projectNames = {
@@ -35614,6 +35615,14 @@
     })),
     log: []
   };
+  function __setDemo(state) {
+    const agent = store.agents.find((a) => a.id === "agt_wks_demo_error");
+    if (!agent) return;
+    agent.status = state === "running" ? "running" : "idle";
+    agent.requiresAttention = state === "finished" || state === "problem";
+    agent.attentionReason = state === "finished" ? "finished" : state === "problem" || state === "read-problem" ? "error" : null;
+    emit();
+  }
   function __getStore() {
     return store;
   }
@@ -55452,7 +55461,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v21";
+  var BUILD = "v23";
   var SECTION_METADATA_KEY = "workspaceSection";
   var sectionSchema = external_exports.object({
     id: external_exports.string().min(1),
@@ -55832,11 +55841,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const opacity = useLoop(
       (value) => Animated_default2.loop(
         Animated_default2.sequence([
-          Animated_default2.timing(value, { toValue: 0, duration: 220, easing: Easing_default.step0, useNativeDriver: false }),
-          Animated_default2.timing(value, { toValue: 1, duration: 220, easing: Easing_default.step0, useNativeDriver: false })
+          Animated_default2.timing(value, { toValue: 0.3, duration: 260, easing: Easing_default.step0, useNativeDriver: false }),
+          Animated_default2.timing(value, { toValue: 1, duration: 260, easing: Easing_default.step0, useNativeDriver: false })
         ])
       ),
-      440
+      520
     );
     const inset = size / 6;
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
@@ -56668,7 +56677,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   (0, import_client3.createRoot)(document.getElementById("root")).render(
     /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [
       /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { style: { width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SectionsView, { ...viewProps }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { style: { flex: 1, padding: 12 }, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Log, {}) })
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { style: { flex: 1, padding: 12 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Log, {}),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style: { color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }, children: 'Demo: states of "Add collapsible workspace sidebar dividers"' }),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { style: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: ["running", "finished", "problem", "read-problem", "read"].map((s) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { id: `demo-${s}`, onClick: () => __setDemo(s), style: { padding: "6px 10px", fontSize: 12, cursor: "pointer" }, children: s }, s)) })
+      ] })
     ] }) })
   );
 })();

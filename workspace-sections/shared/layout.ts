@@ -2,7 +2,7 @@ import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
 /** Bumped on every user-visible iteration so the loaded bundle can be identified in the app. */
-export const BUILD = "v22";
+export const BUILD = "v23";
 
 /** Workspace metadata key that stores the assigned section id ("null" removes it). */
 export const SECTION_METADATA_KEY = "workspaceSection";

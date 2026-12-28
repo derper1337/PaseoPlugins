@@ -108,17 +108,18 @@ export function Pulse({ color, size = MARKER_SIZE }: { color: string; size?: num
   );
 }
 
-/** Hard blink: on/off, no easing. Demands attention until the session is opened. */
+/** Hard blink: snaps between bright and dim, no easing. Never fully invisible, so a screenshot
+ *  caught mid-blink (or a glance) still shows a red marker. Demands attention until the session is opened. */
 export function Blink({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
   const opacity = useLoop(
     (value) =>
       Animated.loop(
         Animated.sequence([
-          Animated.timing(value, { toValue: 0, duration: 220, easing: Easing.step0, useNativeDriver: false }),
-          Animated.timing(value, { toValue: 1, duration: 220, easing: Easing.step0, useNativeDriver: false }),
+          Animated.timing(value, { toValue: 0.3, duration: 260, easing: Easing.step0, useNativeDriver: false }),
+          Animated.timing(value, { toValue: 1, duration: 260, easing: Easing.step0, useNativeDriver: false }),
         ]),
       ),
-    440,
+    520,
   );
   const inset = size / 6;
   return (

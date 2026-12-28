@@ -33,6 +33,7 @@ const workspaceSeeds = [
   { id: "wks_fe378dca690ced20", name: "Add collapsible workspace sidebar dividers", project: "PaseoPlugins", indicator: "running", section: null },
   { id: "wks_7a7516914f231c5a", name: "fs-tree-sidebar", project: "PaseoPlugins", indicator: "done", section: null, pinned: true },
   { id: "wks_10c473ebbc3b2386", name: "Adjust cogmindTheme colors", project: "CogmindTheme", indicator: "done", section: null },
+  { id: "wks_demo_error", name: "Add collapsible workspace sidebar dividers (demo)", project: "PaseoPlugins", indicator: "done", section: null },
   { id: "wks_13eaf1312a1f55bf", name: "Create simple Node.js file in project", project: "agent-loop-tryOut", indicator: "done", section: null },
 ];
 
@@ -86,6 +87,16 @@ const store: Store = {
   })),
   log: [],
 };
+
+/** Demo control: set the demo agent's state to show each marker. */
+export function __setDemo(state: "running" | "finished" | "problem" | "read-problem" | "read") {
+  const agent = store.agents.find((a) => a.id === "agt_wks_demo_error");
+  if (!agent) return;
+  agent.status = state === "running" ? "running" : "idle";
+  agent.requiresAttention = state === "finished" || state === "problem";
+  agent.attentionReason = state === "finished" ? "finished" : state === "problem" || state === "read-problem" ? "error" : null;
+  emit();
+}
 
 export function __getStore() {
   return store;

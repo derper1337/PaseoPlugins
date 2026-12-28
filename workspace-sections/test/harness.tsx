@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { View, Text } from "react-native";
 import { SectionsView } from "../client/view";
-import { __getStore, __log, __subscribe } from "./mock-client";
+import { __getStore, __log, __setDemo, __subscribe } from "./mock-client";
 
 const theme = {
   colors: {
@@ -65,6 +65,14 @@ createRoot(document.getElementById("root")!).render(
     </View>
     <View style={{ flex: 1, padding: 12 }}>
       <Log />
+      <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }}>Demo: states of "Add collapsible workspace sidebar dividers"</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+        {(["running", "finished", "problem", "read-problem", "read"] as const).map((s) => (
+          <button key={s} id={`demo-${s}`} onClick={() => __setDemo(s)} style={{ padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>
+            {s}
+          </button>
+        ))}
+      </View>
     </View>
   </View>
   </QueryClientProvider>,
