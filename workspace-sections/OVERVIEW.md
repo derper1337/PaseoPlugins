@@ -4,7 +4,7 @@ Adds a "Sections" sidebar view: the default-style workspace list (pinned, projec
 
 ## How it works
 
-- A header item shows `Workspaces | Sections` chips, so the stock view and the sections view are one click apart; the stock view stays untouched.
+- The view activates on its own when the plugin starts and the stock view is active, so it fully replaces the default workspace list without a trip to Settings. Disabling the plugin makes Paseo fall back to the stock view automatically. Another plugin view the user picked (for example a file tree) is left alone. You can always switch back via the other view's chips or Settings → Sidebar.
 - Each divider is a full-width line with a caption: chevron, optional Lucide icon, title, and workspace count. Click toggles collapse.
 - Inside a divider, workspaces keep the default grouping: by project, with project headings and New workspace actions; workspaces without a project sit under "No project".
 - Drag with the mouse: drag a divider onto another divider to reorder (a line marks the drop position); drag a workspace onto a divider to move it there, or onto "Unsorted" to clear it. Dragging is disabled on compact (phone) layouts; assignment is still possible on the manage screen.

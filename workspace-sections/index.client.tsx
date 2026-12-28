@@ -2,7 +2,6 @@ import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plug
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { SectionsView } from "./client/view";
 import { SectionsManagerScreen } from "./client/manager";
-import { createViewSwitchChips } from "./client/switch-chips";
 
 function ManageItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
   return (
@@ -21,15 +20,6 @@ export default function contribute(client: PluginClientContext) {
     title: "Sections",
     description: "Default-style workspace list with draggable, collapsible dividers.",
     Component: SectionsView,
-  });
-
-  const Chips = createViewSwitchChips(client.sidebarView);
-  const chips = client.addSidebarHeaderItem({
-    id: "switch",
-    title: "Workspaces or Sections",
-    Component: function SwitchChips(props) {
-      return <Chips theme={props.theme} />;
-    },
   });
 
   const screen = client.addScreen({
@@ -52,10 +42,25 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
+  // Activate the sections view on startup while the stock view is active, so it fully
+  // replaces the default workspace list without a manual trip to Settings. Another view
+  // (for example "Files") means the user chose it, so it is left alone. Disabling the
+  // plugin makes Paseo fall back to the stock view on its own.
+  let cancelled = false;
+  const timer = setTimeout(() => {
+    if (cancelled) return;
+    if (client.sidebarView.isActive("sections")) return;
+    if (!client.sidebarView.isActive("default")) return;
+    void client.sidebarView.select("sections").catch(() => {
+      // Selection failed (older host or race); stay on the current view.
+    });
+  }, 500);
+
   return () => {
+    cancelled = true;
+    clearTimeout(timer);
     command();
     footer();
-    chips();
     screen();
     view();
   };
