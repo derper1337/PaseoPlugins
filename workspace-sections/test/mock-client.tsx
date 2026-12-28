@@ -50,6 +50,7 @@ export interface Store {
   order: string[];
   collapsedProjects: string[];
   sorting: Record<string, "manual" | "name" | "last">;
+  projectOrder: string[];
   workspaces: any[];
   agents: any[];
   log: LogEntry[];
@@ -61,6 +62,7 @@ const store: Store = {
   order: [],
   collapsedProjects: [],
   sorting: {},
+  projectOrder: [],
   workspaces: workspaceSeeds.map((seed) => ({
     ref: ref("workspace", seed.id),
     hostId,
@@ -130,6 +132,7 @@ function buildSnapshot(): Store {
     order: [...store.order],
     collapsedProjects: [...store.collapsedProjects],
     sorting: store.sorting,
+    projectOrder: [...store.projectOrder],
     workspaces: [...store.workspaces],
     agents: [...store.agents],
     log: [...store.log],
@@ -153,7 +156,7 @@ export function useSettings(_definition: unknown) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
     status: "ready" as const,
-    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting },
+    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting, projectOrder: snapshot.projectOrder },
     revision: "r1",
     saving: false,
     saveError: null,
@@ -163,6 +166,7 @@ export function useSettings(_definition: unknown) {
       store.order = values.order ?? [];
       store.collapsedProjects = values.collapsedProjects ?? [];
       store.sorting = values.sorting ?? {};
+      store.projectOrder = values.projectOrder ?? [];
       __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;

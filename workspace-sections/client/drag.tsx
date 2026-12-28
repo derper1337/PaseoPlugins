@@ -5,17 +5,23 @@ import type { WorkspaceRef } from "@getpaseo/plugin/client";
 
 export type DragPayload =
   | { kind: "workspace"; ref: WorkspaceRef; label: string }
-  | { kind: "section"; sectionId: string; label: string };
+  | { kind: "section"; sectionId: string; label: string }
+  /** A whole project (all its sessions in one place) moves as one unit. */
+  | { kind: "project"; projectKey: string; label: string };
 
 export type PayloadKind = DragPayload["kind"];
 
 export interface DropTargetInfo {
-  kind: "section" | "unsorted" | "row";
+  kind: "section" | "unsorted" | "row" | "project";
   sectionId?: string;
   /** For "row": the workspace being dropped onto (insert before/after it by `half`). */
   rowKey?: string;
   /** For "row": all workspace keys of the same project group, in displayed order. */
   siblings?: readonly string[];
+  /** For "project": the project being dropped onto (insert before/after it by `half`). */
+  projectKey?: string;
+  /** For "project": project keys of the same container, in displayed order. */
+  projectSiblings?: readonly string[];
 }
 
 export interface ActiveDrop {

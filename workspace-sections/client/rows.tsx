@@ -149,6 +149,16 @@ export function DividerHeader({
   );
 }
 
+/** Human label for a workspace: custom title, else name, else id. Auto-generated slug names
+ *  (like "s-mysbb…" that orchestration gives restored/archived workspaces) are shown as unnamed. */
+function displayLabel(workspace: { title: string | null; name: string } | null, id: string): string {
+  if (!workspace) return "…";
+  if (workspace.title) return workspace.title;
+  const name = workspace.name;
+  if (!name || /^s-[a-z0-9]{5,}$/i.test(name) || /^[a-z0-9]{8,}$/i.test(name)) return "Без названия";
+  return name;
+}
+
 /** One row per session: the workspace name, with its agent's live status. Drag anywhere on the row. */
 export function WorkspaceRow({
   reference,
@@ -227,7 +237,7 @@ export function WorkspaceRow({
     const detach = attachContextMenu(node, (position) => openMenu(reference, position));
     return detach;
   }, [openMenu, reference]);
-  const label = workspace?.title ?? workspace?.name ?? reference.id;
+  const label = displayLabel(workspace, reference.id);
   const theme = view.theme;
   const style = useMemo(
     () => ({ color: theme.colors.foreground, fontSize: 12, lineHeight: 16, flex: 1 }),
@@ -336,6 +346,8 @@ export function ProjectHeading({
   collapsed,
   onToggle,
   onSort,
+  controller,
+  dragPayload,
 }: {
   reference: ProjectRef;
   view: PluginSidebarViewProps;
@@ -344,6 +356,9 @@ export function ProjectHeading({
   onToggle: () => void;
   /** Receives the right-click / button position in window coordinates to anchor the sort menu. */
   onSort: (at: { x: number; y: number }) => void;
+  /** Drag controller: dragging the header moves the whole project. */
+  controller: DragController | null;
+  dragPayload: DragPayload | null;
 }) {
   const project = useProject(reference);
   const open = useCallback(
@@ -367,10 +382,16 @@ export function ProjectHeading({
   const icon = { manual: "GripVertical", name: "ArrowDownAZ", last: "History" }[sorting];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", paddingRight: 4 }}>
+      <View
+        {...(controller && dragPayload
+          ? controller.ownHandles(dragPayload, { disabled: view.layout.compact, onTap: onToggle })
+          : {})}
+        style={{ flex: 1, cursor: (controller && dragPayload ? "grab" : "pointer") as "pointer" }}
+      >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${project.displayName}`}
-        onPress={onToggle}
+        onPress={controller && dragPayload ? undefined : onToggle}
         style={(state: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
           alignItems: "center",
@@ -395,6 +416,7 @@ export function ProjectHeading({
           {project.displayName}
         </Text>
       </Pressable>
+      </View>
       <View ref={sortRef} style={{ flexDirection: "row" }}>
         <Pressable
           accessibilityRole="button"
@@ -619,6 +641,8 @@ export function ProjectGroupHeading({
   collapsed,
   onToggle,
   onSort,
+  controller = null,
+  dragPayload = null,
 }: {
   projectKey: string;
   title: string | null;
@@ -627,6 +651,8 @@ export function ProjectGroupHeading({
   collapsed: boolean;
   onToggle: () => void;
   onSort: (at: { x: number; y: number }) => void;
+  controller?: DragController | null;
+  dragPayload?: DragPayload | null;
 }) {
   const projects = useProjects({ orderBy: "displayName" });
   const reference = useMemo(
@@ -642,6 +668,8 @@ export function ProjectGroupHeading({
         collapsed={collapsed}
         onToggle={onToggle}
         onSort={onSort}
+        controller={controller}
+        dragPayload={dragPayload}
       />
     );
   return <Heading title={title ?? projectKey} view={view} />;

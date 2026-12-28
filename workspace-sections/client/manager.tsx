@@ -124,7 +124,7 @@ function AssignRow({
   }, [workspace]);
   return (
     <SettingsSelect
-      label={workspace?.title ?? workspace?.name ?? reference.id}
+      label={workspace ? workspace.title ?? workspace.name : reference.id}
       value={assigned}
       options={[...options]}
       disabled={pending}

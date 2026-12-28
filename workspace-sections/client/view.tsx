@@ -89,10 +89,21 @@ function applyManualOrder(group: Group<WorkspaceRef>, order: readonly string[] |
   return { ...group, items };
 }
 
-function sortProjectGroups(groups: readonly Group<WorkspaceRef>[]): Group<WorkspaceRef>[] {
+function sortProjectGroups(
+  groups: readonly Group<WorkspaceRef>[],
+  container: string,
+  projectOrder: readonly string[] | undefined,
+): Group<WorkspaceRef>[] {
+  const rank = (key: string) => {
+    const index = (projectOrder ?? []).indexOf(`${container}|${key}`);
+    return index === -1 ? Number.POSITIVE_INFINITY : index;
+  };
   return [...groups].sort((a, b) => {
     if (a.key === "__noproject") return 1;
     if (b.key === "__noproject") return -1;
+    const ra = rank(a.key);
+    const rb = rank(b.key);
+    if (ra !== rb) return ra - rb;
     return (a.title ?? a.key).localeCompare(b.title ?? b.key);
   });
 }
@@ -115,6 +126,8 @@ function ProjectGroup({
   closeMenu,
   openSortMenu,
   onToggleProject,
+  projectSiblings,
+  container,
   renamingId,
   onRenameEnd,
 }: {
@@ -131,6 +144,10 @@ function ProjectGroup({
   closeMenu: () => void;
   openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
   onToggleProject: (projectKey: string) => void;
+  /** Project keys of the same container in display order; used for project reordering. */
+  projectSiblings: readonly string[];
+  /** "top" or "section:<id>": the container this group lives in. */
+  container: string;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -138,8 +155,26 @@ function ProjectGroup({
   const sorted = useMemo(() => applySorting(group, order, sorting), [group, order, sorting]);
   const collapsed = collapsedProjects.includes(group.key);
   const areaKey = `${zonePrefix}:area:${group.key}`;
-  const info = useMemo<DropTargetInfo>(() => ({ ...sectionInfo }), [sectionInfo]);
-  const indicator = useSectionIndicator(controller, [areaKey]);
+  const projectKey = group.key === "__noproject" ? null : group.key;
+  // One zone serves two payload kinds: a session dropped anywhere here moves into the section;
+  // a project dropped here reorders relative to this project (before/after by pointer half).
+  const info = useMemo<DropTargetInfo>(
+    () => ({ ...sectionInfo, kind: projectKey ? "project" : sectionInfo.kind, projectKey: projectKey ?? undefined, projectSiblings }),
+    [sectionInfo, projectKey, projectSiblings],
+  );
+  const indicatorFor = (kind: "workspace" | "project"): DropIndicator => {
+    const drag = controller.drag;
+    const drop = controller.activeDrop;
+    if (!drag?.active || !drop || drop.key !== areaKey || drag.payload.kind !== kind) return "none";
+    if (kind === "workspace") return "tint";
+    return drop.half === "before" ? "top" : "bottom";
+  };
+  const indicator = projectKey ? indicatorFor("project") : useSectionIndicator(controller, [areaKey]);
+  const sessionIndicator = useSectionIndicator(controller, [areaKey]);
+  const projectPayload = useMemo<DragPayload | null>(
+    () => (projectKey ? { kind: "project", projectKey, label: group.title ?? projectKey } : null),
+    [projectKey, group.title],
+  );
   const content = (
     <View>
       {group.key === "__noproject" ? (
@@ -153,6 +188,8 @@ function ProjectGroup({
           collapsed={collapsed}
           onToggle={() => onToggleProject(group.key)}
           onSort={openSortMenu(group.key)}
+          controller={controller}
+          dragPayload={projectPayload}
         />
       )}
       {/* Sessions stay mounted while collapsed so the height animates instead of snapping. */}
@@ -176,9 +213,9 @@ function ProjectGroup({
       controller={controller}
       zoneKey={areaKey}
       info={info}
-      accepts="workspace"
       priority={2}
-      indicator={indicator}
+      accepts="any"
+      indicator={projectKey ? indicator : sessionIndicator}
       accent={view.theme.colors.accent}
       tint={view.theme.colors.surface1}
       style={{ borderRadius: 6 }}
@@ -218,6 +255,7 @@ function SectionBlock({
   collapsedProjects,
   onToggleProject,
   openSortMenu,
+  projectOrder,
   renamingId,
   onRenameEnd,
 }: {
@@ -235,6 +273,7 @@ function SectionBlock({
   collapsedProjects: readonly string[];
   onToggleProject: (projectKey: string) => void;
   openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
+  projectOrder: readonly string[];
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -250,7 +289,7 @@ function SectionBlock({
         ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
         : "__noproject",
   });
-  const sorted = useMemo(() => sortProjectGroups(groups), [groups]);
+  const sorted = useMemo(() => sortProjectGroups(groups, `section:${section.id}`, projectOrder), [groups, section.id, projectOrder]);
   const count = counter[0]?.items.length ?? 0;
   const headerKey = `header:${section.id}`;
   const areaKey = `area:${section.id}`;
@@ -304,6 +343,8 @@ function SectionBlock({
             collapsedProjects={collapsedProjects}
             onToggleProject={onToggleProject}
             openSortMenu={openSortMenu}
+            projectSiblings={sorted.map((g) => g.key)}
+            container={`section:${section.id}`}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -328,6 +369,7 @@ function UnsectionedBlock({
   collapsedProjects,
   onToggleProject,
   openSortMenu,
+  projectOrder,
   renamingId,
   onRenameEnd,
 }: {
@@ -341,6 +383,7 @@ function UnsectionedBlock({
   collapsedProjects: readonly string[];
   onToggleProject: (projectKey: string) => void;
   openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
+  projectOrder: readonly string[];
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -353,7 +396,7 @@ function UnsectionedBlock({
         ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
         : "__noproject",
   });
-  const sorted = useMemo(() => sortProjectGroups(groups), [groups]);
+  const sorted = useMemo(() => sortProjectGroups(groups, "top", projectOrder), [groups, projectOrder]);
   const info = useMemo<DropTargetInfo>(() => ({ kind: "unsorted" }), []);
   if (sorted.length === 0) return null;
   return (
@@ -373,12 +416,46 @@ function UnsectionedBlock({
           collapsedProjects={collapsedProjects}
           onToggleProject={onToggleProject}
           openSortMenu={openSortMenu}
+          projectSiblings={sorted.map((g) => g.key)}
+          container="top"
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
       ))}
     </View>
   );
+}
+
+/**
+ * Resolves the sessions of the project currently being dragged (one snapshot-filtered query) and
+ * moves them all on drop. The view only handles the ordering part.
+ */
+function ProjectMembers({
+  controller,
+  onDrop,
+  register,
+}: {
+  controller: ReturnType<typeof useDragController>;
+  onDrop(payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }): void;
+  register(fn: ((payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => void) | null): void;
+}) {
+  const paseo = usePaseo();
+  const drag = controller.drag;
+  const projectKey = drag?.active && drag.payload.kind === "project" ? drag.payload.projectKey : null;
+  const members = useWorkspaces({
+    where: (item) => projectKey !== null && !item.pinnedAt && item.project?.key === projectKey,
+  });
+  useEffect(() => {
+    register((payload, target) => {
+      const sectionId = target.info.sectionId ?? null;
+      for (const reference of members) {
+        void paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: sectionId });
+      }
+      onDrop(payload, target);
+    });
+    return () => register(null);
+  }, [members, onDrop, register, paseo]);
+  return null;
 }
 
 /** Resolves each sectioned workspace's project and folds them into project -> ordered section ids. */
@@ -571,9 +648,47 @@ export function createSectionsView(openSettings: (id: string) => void) {
     [settings],
   );
 
+  // A project moves as a unit: every session of that project gets the target section, and the
+  // project's rank in its destination container is set relative to the target project.
+  const projectOrder: readonly string[] = settings.status === "ready" ? settings.values.projectOrder ?? [] : [];
+  const handleProjectDropRef = useRef<((payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => void) | null>(null);
+  // Ordering part of a project drop (the move is done by <ProjectMembers>). The stored order
+  // is the FULL order of the destination container: projects missing from it sort last, so a
+  // partial list would lift every listed project above the unlisted ones.
+  const orderProjectDrop = useCallback(
+    (payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => {
+      if (settings.status !== "ready") return;
+      const targetKey = target.info.projectKey ?? null;
+      if (!targetKey || targetKey === payload.projectKey) return;
+      const sectionId = target.info.sectionId ?? null;
+      const prefix = `${sectionId ? `section:${sectionId}` : "top"}|`;
+      const siblings = target.info.projectSiblings ?? [];
+      // Effective order of the container = stored rank first, then display order.
+      const stored = projectOrder.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+      const effective = [...siblings].sort((a, b) => {
+        const ia = stored.indexOf(a);
+        const ib = stored.indexOf(b);
+        return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
+      });
+      const without = effective.filter((key) => key !== payload.projectKey);
+      const at = without.indexOf(targetKey);
+      if (at === -1) return;
+      without.splice(at + (target.half === "after" ? 1 : 0), 0, payload.projectKey);
+      const others = projectOrder.filter((key) => !key.startsWith(prefix));
+      void settings.save(
+        { ...settings.values, projectOrder: [...others, ...without.map((key) => prefix + key)] },
+        settings.revision,
+      );
+    },
+    [settings, projectOrder],
+  );
   const controller = useDragController(
     useCallback(
       (payload, target) => {
+        if (payload.kind === "project") {
+          handleProjectDropRef.current?.(payload, target);
+          return;
+        }
         if (payload.kind === "workspace") {
           if (target.info.kind === "row") {
             reorderSession(payload.ref.key, target.info.rowKey ?? null, target.half, target.info.siblings ?? []);
@@ -699,6 +814,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
         }}
         scrollEventThrottle={100}
       >
+        <ProjectMembers controller={controller} onDrop={orderProjectDrop} register={(fn) => { handleProjectDropRef.current = fn; }} />
         <SectionProjectMap references={sectionedRefs} sectionOrder={sections.map((section) => section.id)}>
           {(knownSections) => (
             <AutoFiler sectionIds={sections.map((section) => section.id)} knownSections={knownSections} />
@@ -715,6 +831,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
           collapsedProjects={collapsedProjects}
           onToggleProject={toggleProject}
           openSortMenu={openSortMenu}
+          projectOrder={projectOrder}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -763,6 +880,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
             collapsedProjects={collapsedProjects}
             onToggleProject={toggleProject}
             openSortMenu={openSortMenu}
+            projectOrder={projectOrder}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
