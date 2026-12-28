@@ -1,8 +1,0 @@
-{
-  "id": "fs-tree",
-  "name": "FS Tree Sidebar",
-  "description": "A second sidebar view: a file-system tree with a freely selectable root. Browse the whole host file system and open any file in the active workspace.",
-  "requirements": {
-    "paseo": ">=0.22.4"
-  }
-}
