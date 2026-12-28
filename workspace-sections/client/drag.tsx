@@ -101,6 +101,8 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   );
   const rectsRef = useRef(new Map<string, { y: number; h: number }>());
   const startRef = useRef<{ x: number; y: number } | null>(null);
+  /** Start of the current press; in a ref because handle props are rebuilt on every render. */
+  const grantRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const pointerRef = useRef(0);
   const dragRef = useRef<{ payload: DragPayload; active: boolean } | null>(null);
   const [drag, setDrag] = useState<{ payload: DragPayload; active: boolean } | null>(null);
@@ -132,17 +134,30 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   const hitTest = useCallback((): ActiveDrop | null => {
     const kind = dragRef.current?.payload.kind;
     if (!kind) return null;
-    dbg("hit", { y: Math.round(pointerRef.current), zones: rectsRef.current.size });
+    const draggedKey =
+      dragRef.current?.payload.kind === "workspace" ? dragRef.current.payload.ref.key : null;
+    const pointer = pointerRef.current;
+    dbg("hit", { y: Math.round(pointer), zones: rectsRef.current.size });
     let best: ActiveDrop | null = null;
     let bestPriority = Number.POSITIVE_INFINITY;
+    let bestDistance = Number.POSITIVE_INFINITY;
     for (const [key, rect] of rectsRef.current) {
       const zone = zonesRef.current.get(key);
       if (!zone) continue;
       if (zone.accepts !== "any" && zone.accepts !== kind) continue;
-      const pointer = pointerRef.current;
-      if (pointer < rect.y || pointer > rect.y + rect.h) continue;
-      if (zone.priority < bestPriority) {
+      const info = zone.getInfo();
+      // The dragged row is never its own target; otherwise the insertion line freezes on it at grab time.
+      if (info.kind === "row" && info.rowKey === draggedKey) continue;
+      // Rows are fine targets: snap when the pointer is within the row or close to it, so the
+      // line tracks the pointer continuously across gaps between rows.
+      const near = info.kind === "row" ? 8 : 0;
+      if (pointer < rect.y - near || pointer > rect.y + rect.h + near) continue;
+      const distance = info.kind === "row"
+        ? pointer < rect.y ? rect.y - pointer : pointer > rect.y + rect.h ? pointer - (rect.y + rect.h) : 0
+        : 0;
+      if (zone.priority < bestPriority || (zone.priority === bestPriority && distance < bestDistance)) {
         bestPriority = zone.priority;
+        bestDistance = distance;
         best = { key, half: pointer < rect.y + rect.h / 2 ? "before" : "after" };
       }
     }
@@ -152,6 +167,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   const reset = useCallback(() => {
     dragRef.current = null;
     startRef.current = null;
+    grantRef.current = null;
     setDrag(null);
     setActiveDrop(null);
   }, []);
@@ -165,7 +181,6 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   }, []);
 
   const ownHandles = useCallback<DragController["ownHandles"]>((payload, opts) => {
-    let grant: { x: number; y: number; t: number } | null = null;
     return {
       onStartShouldSetResponderCapture: () => {
         const want = !opts?.disabled;
@@ -175,17 +190,17 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       onResponderGrant: (event) => {
         const p = pointerOf(event);
         dbg("ownGrant", p);
-        grant = { x: p.x, y: p.y, t: Date.now() };
+        grantRef.current = { x: p.x, y: p.y, t: Date.now() };
         pointerRef.current = p.y;
         pointerY.setValue(p.y);
       },
       onResponderMove: (event) => {
         const p = pointerOf(event);
-        dbg("ownMove");
+        const start = grantRef.current;
+        dbg("ownMove", { hasGrant: !!start, active: !!dragRef.current });
         pointerRef.current = p.y;
         pointerY.setValue(p.y);
         if (opts?.disabled) return;
-        const start = grant;
         if (!start) return;
         if (!dragRef.current) {
           const dist = Math.hypot(p.x - start.x, p.y - start.y);
@@ -206,7 +221,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       onResponderRelease: (event) => {
         dbg(`ownRelease:active=${!!dragRef.current?.active}`, { y: Math.round(pointerRef.current) });
         const current = dragRef.current;
-        const start = grant;
+        const start = grantRef.current;
         // Zones may have scrolled or re-laid out during the drag: re-measure right before resolving.
         if (current?.active) measureAll();
         const target = current?.active ? hitTest() : null;

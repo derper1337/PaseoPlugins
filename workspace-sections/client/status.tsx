@@ -26,23 +26,30 @@ export function Spinner({ color, size = 11 }: { color: string; size?: number }) 
     animation.start();
     return () => animation.stop();
   }, [rotate]);
+  const track = `${color}55`; // same hue at ~33% alpha: a visible ring the arc runs along
   return (
-    <Animated.View
+    <View
       accessibilityLabel="Running"
-      style={{
-        width: size,
-        height: size,
-        marginRight: 7,
-        borderRadius: size / 2,
-        borderWidth: 1.6,
-        borderColor: "transparent",
-        borderTopColor: color,
-        borderRightColor: color,
-        transform: [
-          { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
-        ],
-      }}
-    />
+      style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, borderColor: track, borderWidth: 1.5, justifyContent: "center", alignItems: "center" }}
+    >
+      <Animated.View
+        style={{
+          position: "absolute",
+          left: -1.5,
+          top: -1.5,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderWidth: 1.5,
+          borderColor: "transparent",
+          borderTopColor: color,
+          borderRightColor: color,
+          transform: [
+            { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
+          ],
+        }}
+      />
+    </View>
   );
 }
 

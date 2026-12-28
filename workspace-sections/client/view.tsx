@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import {
+  useHosts,
   usePaseo,
   useSettings,
   useWorkspaces,
@@ -9,7 +10,7 @@ import {
   type PluginSidebarViewProps,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { BUILD, SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
+import { BUILD, SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
 import {
   DropZone,
@@ -51,19 +52,31 @@ function sortProjectGroups(groups: readonly Group<WorkspaceRef>[]): Group<Worksp
   });
 }
 
+/**
+ * One project inside a section: header, sessions, "+ New workspace". The whole block is a drop
+ * zone for sessions (drop on empty space = move into the section); each row stays a finer zone
+ * for ordering, and the insertion line follows the pointer live.
+ */
 function ProjectGroup({
   group,
   view,
   controller,
   order,
+  sectionInfo,
+  zonePrefix,
 }: {
   group: Group<WorkspaceRef>;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
+  sectionInfo: DropTargetInfo;
+  zonePrefix: string;
 }) {
   const sorted = useMemo(() => applyManualOrder(group, order), [group, order]);
-  return (
+  const areaKey = `${zonePrefix}:area:${group.key}`;
+  const info = useMemo<DropTargetInfo>(() => ({ ...sectionInfo }), [sectionInfo]);
+  const indicator = useSectionIndicator(controller, [areaKey]);
+  const content = (
     <View>
       {group.key === "__noproject" ? (
         <Heading title="No project" view={view} />
@@ -75,6 +88,21 @@ function ProjectGroup({
         <NewWorkspaceRow projectKey={group.key} title={group.title} view={view} />
       )}
     </View>
+  );
+  return (
+    <DropZone
+      controller={controller}
+      zoneKey={areaKey}
+      info={info}
+      accepts="workspace"
+      priority={2}
+      indicator={indicator}
+      accent={view.theme.colors.accent}
+      tint={view.theme.colors.surface1}
+      style={{ borderRadius: 6 }}
+    >
+      {content}
+    </DropZone>
   );
 }
 
@@ -161,25 +189,32 @@ function SectionBlock({
       />
       <Collapsible collapsed={collapsed}>
         {sorted.map((group) => (
-          <ProjectGroup key={group.key} group={group} view={view} controller={controller} order={order} />
+          <ProjectGroup
+            key={group.key}
+            group={group}
+            view={view}
+            controller={controller}
+            order={order}
+            sectionInfo={info}
+            zonePrefix={`section:${section.id}`}
+          />
         ))}
       </Collapsible>
     </DropZone>
   );
 }
 
-/** Workspaces outside every divider, still grouped by project like the default view. */
-function UnsortedBlock({
+/**
+ * Sessions outside every divider. They render at the top of the view with no divider line:
+ * grouped by project, each project block a drop zone that clears the session's section.
+ */
+function UnsectionedBlock({
   sectionIds,
-  collapsed,
-  onToggle,
   view,
   controller,
   order,
 }: {
   sectionIds: readonly string[];
-  collapsed: boolean;
-  onToggle: () => void;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
@@ -194,44 +229,42 @@ function UnsortedBlock({
         : "__noproject",
   });
   const sorted = useMemo(() => sortProjectGroups(groups), [groups]);
-  const count = groups.reduce((total, group) => total + group.items.length, 0);
-  const indicator = useSectionIndicator(controller, [UNSORTED_KEY]);
   const info = useMemo<DropTargetInfo>(() => ({ kind: "unsorted" }), []);
+  if (sorted.length === 0) return null;
   return (
-    <DropZone
-      controller={controller}
-      zoneKey={UNSORTED_KEY}
-      info={info}
-      accepts="workspace"
-      priority={1}
-      indicator={indicator}
-      accent={view.theme.colors.accent}
-      tint={view.theme.colors.surface1}
-      style={{ borderRadius: 6, overflow: "hidden" }}
-    >
-      <DividerHeader
-        title="Unsorted"
-        collapsed={collapsed}
-        count={count}
-        onToggle={onToggle}
-        view={view}
-        controller={controller}
-        dragPayload={null}
-        zone={null}
-        indicator={indicator}
-      />
-      <Collapsible collapsed={collapsed}>
-        {sorted.map((group) => (
-          <ProjectGroup key={group.key} group={group} view={view} controller={controller} order={order} />
-        ))}
-      </Collapsible>
-    </DropZone>
+    <View>
+      {sorted.map((group) => (
+        <ProjectGroup
+          key={group.key}
+          group={group}
+          view={view}
+          controller={controller}
+          order={order}
+          sectionInfo={info}
+          zonePrefix="unsectioned"
+        />
+      ))}
+    </View>
   );
+}
+
+/** Diagnostic: workspace count for one explicitly queried host. */
+function HostCount({ serverId }: { serverId: string }) {
+  const items = useWorkspaces({ hosts: [serverId], orderBy: "name" });
+  return <>{`${serverId.slice(0, 8)}=${items.length} `}</>;
 }
 
 export function SectionsView(view: PluginSidebarViewProps) {
   const paseo = usePaseo();
   const settings = useSettings(layout);
+  const hosts = useHosts();
+  const allWorkspaces = useWorkspaces({ orderBy: "name" });
+  const perHost = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of allWorkspaces) counts.set(item.hostId, (counts.get(item.hostId) ?? 0) + 1);
+    return counts;
+  }, [allWorkspaces]);
+  const explicit = hosts.map((h) => h.serverId);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -363,6 +396,13 @@ export function SectionsView(view: PluginSidebarViewProps) {
         }}
         scrollEventThrottle={100}
       >
+        <UnsectionedBlock
+          sectionIds={sections.map((section) => section.id)}
+          view={view}
+          controller={controller}
+          order={settings.values.order ?? []}
+        />
+
         {pinned.length ? (
           <View>
             <DividerHeader
@@ -395,14 +435,6 @@ export function SectionsView(view: PluginSidebarViewProps) {
           />
         ))}
 
-        <UnsortedBlock
-          sectionIds={sections.map((section) => section.id)}
-          collapsed={collapsed.has(UNSORTED_KEY)}
-          onToggle={() => toggleCollapsed(UNSORTED_KEY)}
-          view={view}
-          controller={controller}
-          order={settings.values.order ?? []}
-        />
         {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
         {assign.error ? <Text style={style}>{assign.error.message}</Text> : null}
         <Text
@@ -415,6 +447,16 @@ export function SectionsView(view: PluginSidebarViewProps) {
           }}
         >
           workspace-sections {BUILD}
+        </Text>
+        <Text
+          testID="host-diag"
+          style={{ color: view.theme.colors.foregroundMuted, fontSize: 10, opacity: 0.6, paddingHorizontal: 12, paddingBottom: 6 }}
+        >
+          hosts: {hosts.map((h) => `${h.label}(${h.serverId.slice(0, 8)}:${h.status})`).join(", ") || "none"} · ws:{" "}
+          {[...perHost.entries()].map(([id, n]) => `${id.slice(0, 8)}=${n}`).join(",") || "0"} · explicit:{" "}
+          {explicit.map((id) => (
+            <HostCount key={id} serverId={id} />
+          ))}
         </Text>
       </ScrollView>
       {controller.drag?.active ? (

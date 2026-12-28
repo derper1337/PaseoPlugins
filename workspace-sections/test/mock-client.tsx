@@ -189,6 +189,11 @@ export function useAgent(reference: any) {
   return cached(reference, () => store.agents.find((a) => a.ref.key === key) ?? null);
 }
 
+export function useHosts() {
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return [{ serverId: "local", label: "local (harness)", status: "online" }];
+}
+
 export function useProjects(_query?: any) {
   useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return Object.keys(projectNames).map((id) => ref("project", id));

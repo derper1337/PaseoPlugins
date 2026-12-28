@@ -168,7 +168,8 @@ export function WorkspaceRow({
     () => ({
       minHeight: 28,
       paddingVertical: 4,
-      paddingHorizontal: 12,
+      paddingLeft: 34,
+      paddingRight: 12,
       flexDirection: "row" as const,
       alignItems: "center" as const,
       borderRadius: 6,
@@ -231,9 +232,9 @@ export function ProjectHeading({
   );
   const labelStyle = useMemo(
     () => ({
-      color: view.theme.colors.foregroundMuted,
-      fontSize: 11,
-      fontWeight: "600" as const,
+      color: view.theme.colors.foreground,
+      fontSize: 13,
+      fontWeight: "700" as const,
     }),
     [view.theme],
   );
@@ -250,7 +251,7 @@ export function ProjectHeading({
           cursor: "pointer" as const,
         })}
       >
-        <Heading title="+ New workspace" view={view} />
+        <Heading title="+ New workspace" view={view} inset />
       </Pressable>
     );
   }
@@ -263,17 +264,17 @@ export function ProjectHeading({
         style={(state: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
           alignItems: "center",
-          gap: 4,
+          gap: 6,
           paddingLeft: 12,
           paddingRight: 8,
-          paddingTop: 6,
+          paddingTop: 8,
           paddingBottom: 2,
           borderRadius: 6,
           backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
           cursor: "pointer" as const,
         })}
       >
-        <ProjectIcon project={reference} displayName={project.displayName} size={12} />
+        <ProjectIcon project={reference} displayName={project.displayName} size={14} />
         <Text numberOfLines={1} style={labelStyle}>
           {project.displayName}
         </Text>
@@ -301,16 +302,17 @@ export function NewWorkspaceRow({ projectKey, title, view }: { projectKey: strin
   return <ProjectGroupHeading projectKey={projectKey} title={title} view={view} newWorkspaceOnly />;
 }
 
-export function Heading({ title, view }: { title: string; view: PluginSidebarViewProps }) {
+export function Heading({ title, view, inset = false }: { title: string; view: PluginSidebarViewProps; inset?: boolean }) {
   const style = useMemo(
     () => ({
       color: view.theme.colors.foregroundMuted,
       fontSize: 11,
-      paddingHorizontal: 12,
+      paddingLeft: inset ? 34 : 12,
+      paddingRight: 12,
       paddingTop: 4,
       paddingBottom: 4,
     }),
-    [view.theme],
+    [view.theme, inset],
   );
   return (
     <Text accessibilityRole="header" style={style}>
