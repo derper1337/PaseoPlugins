@@ -1,0 +1,7 @@
+{
+  "metadataGeneration": {
+    "title": {
+      "instructions": "Output language: Russian. Exact format: \"[TAG] Название\" — tag first, then one space, then the title. TAG must be exactly one of [add], [lrn], [fix], [tst]: exactly 3 lowercase latin letters inside square brackets, pick the closest match: add = new feature or file, lrn = learning, research, questions, exploration, fix = bug fix, tst = testing, verification. Название: maximum 3 words in Russian, first letter capitalized, a noun phrase (no infinitive verbs), no trailing period. Examples: \"[lrn] Структура запроса PI\", \"[fix] Сломанная верстка сайдбара\", \"[add] Новая тема Cogmind\". Output only the title itself, nothing before or after."
+    }
+  }
+}
