@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
@@ -24,6 +24,7 @@ import {
 } from "./drag";
 import { AgentStatusDot, StatusDot } from "./status";
 import { RenameField } from "./menu";
+import { attachContextMenu } from "./web";
 
 /** A divider line with a caption: `──── ▾ icon Title 3 ────`. Draggable; optionally a drop zone. */
 export function DividerHeader({
@@ -189,33 +190,32 @@ export function WorkspaceRow({
 
   // Middle button archives. Handled on pointerdown and cancelled for the browser, otherwise
   // Chromium turns the press into its autoscroll gesture and the row never sees a click.
-  // Right button opens the context menu.
-  // React Native's synthetic event exposes preventDefault on the event itself; the raw DOM
-  // event underneath may not carry it, so cancel both.
   const onPointerDown = useCallback(
     (event: {
       preventDefault?: () => void;
-      nativeEvent: { button?: number; clientX?: number; clientY?: number; preventDefault?: () => void };
+      nativeEvent: { button?: number; preventDefault?: () => void };
     }) => {
       const button = event.nativeEvent.button;
       if (button === 0) {
         closeMenu?.();
         return;
       }
-      if (button !== 1 && button !== 2) return;
+      if (button !== 1) return;
       event.preventDefault?.();
       event.nativeEvent.preventDefault?.();
-      if (button === 1) archive();
-      else openMenu(reference, { x: event.nativeEvent.clientX ?? 0, y: event.nativeEvent.clientY ?? 0 });
+      archive();
     },
-    [archive, closeMenu, openMenu, reference],
+    [archive, closeMenu],
   );
-  // The browser fires `contextmenu` after pointerdown; cancelling that event is what suppresses
-  // its own Copy/Paste menu.
-  const onContextMenu = useCallback((event: { preventDefault?: () => void; nativeEvent?: { preventDefault?: () => void } }) => {
-    event.preventDefault?.();
-    event.nativeEvent?.preventDefault?.();
-  }, []);
+  // Right button: a `contextmenu` listener on the row's own DOM node. It must stop propagation,
+  // otherwise the event reaches the Electron shell, which shows its native Copy/Paste menu.
+  const rowRef = useRef<ComponentRef<typeof View> | null>(null);
+  useEffect(() => {
+    const node = rowRef.current;
+    if (!node || !attachContextMenu) return;
+    const detach = attachContextMenu(node, (position) => openMenu(reference, position));
+    return detach;
+  }, [openMenu, reference]);
   const label = workspace?.title ?? workspace?.name ?? reference.id;
   const theme = view.theme;
   const style = useMemo(
@@ -248,7 +248,8 @@ export function WorkspaceRow({
   return (
     <View
       {...handleProps}
-      {...({ onPointerDown, onContextMenu } as object)}
+      {...({ onPointerDown } as object)}
+      ref={rowRef}
       testID={`ws-${reference.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Open ${label}`}

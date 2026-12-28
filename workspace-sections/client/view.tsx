@@ -16,7 +16,7 @@ import {
 import { SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
 import { ContextMenu } from "./menu";
-import { onEscapeKey } from "./web";
+import { listenOnNode, onDocumentKey } from "./web";
 import {
   DropZone,
   useDragController,
@@ -327,7 +327,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
   const closeMenu = useCallback(() => setMenu((current) => (current ? null : current)), []);
   useEffect(() => {
     if (!menu) return;
-    const listener = onEscapeKey(closeMenu);
+    const listener = onDocumentKey("Escape", closeMenu);
     return () => listener.remove();
   }, [menu, closeMenu]);
 
@@ -420,6 +420,13 @@ export function SectionsView(view: PluginSidebarViewProps) {
     settings.status === "ready" && settings.values.collapsed.includes("__pinned");
 
   const rootRef = useRef<ComponentRef<typeof View> | null>(null);
+  const listRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  // Close the anchored menu on any scroll of the list (wheel, trackpad, keyboard): the row it
+  // belongs to moves away, and a menu left floating where it was opened is misleading.
+  useEffect(() => {
+    if (!menu || !listRef.current) return;
+    return listenOnNode(listRef.current, "scroll", closeMenu).remove;
+  }, [menu, closeMenu]);
   const rootY = useRef(new Animated.Value(0)).current;
   const [rootBox, setRootBox] = useState({ x: 0, y: 0, w: 360, h: 600 });
   const measureRoot = useCallback(() => {
@@ -460,8 +467,10 @@ export function SectionsView(view: PluginSidebarViewProps) {
   return (
     <View style={{ flex: 1 }} ref={rootRef} onLayout={measureRoot}>
       <ScrollView
+        ref={listRef}
         onScroll={() => {
           if (controller.drag) controller.remeasure();
+          closeMenu();
         }}
         scrollEventThrottle={100}
       >

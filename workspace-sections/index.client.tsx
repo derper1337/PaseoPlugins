@@ -2,7 +2,6 @@ import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plug
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { SectionsView } from "./client/view";
 import { SectionsManagerScreen } from "./client/manager";
-import { suppressNativeContextMenuOnRows } from "./client/web";
 
 function ManageItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
   return (
@@ -16,7 +15,6 @@ function ManageItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export default function contribute(client: PluginClientContext) {
-  const stopContextMenu = suppressNativeContextMenuOnRows();
   const view = client.addSidebarView({
     id: "sections",
     title: "Sections",
@@ -82,7 +80,6 @@ export default function contribute(client: PluginClientContext) {
     cancelled = true;
     clearTimeout(timer);
     stopViewSub();
-    stopContextMenu.remove();
     command();
     footer();
     screen();

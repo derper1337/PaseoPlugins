@@ -1,72 +1,70 @@
 import { Platform } from "react-native";
 
 /**
- * Web-only helpers. Paseo renders the desktop app with React Native Web, and the browser's own
- * context menu (Copy / Paste / Select All) opens on the DOM `contextmenu` event, which React
- * Native does not route through component props on every renderer. The plugin cancels that event
- * at the document level, but only for presses that land on plugin-owned rows: text inputs and the
- * rest of the app keep their native menu.
+ * Web-only helpers. The desktop app runs on React Native Web inside Electron, and Electron
+ * shows its own native context menu (Copy / Paste / Select All) for any `contextmenu` event that
+ * reaches the app shell. React Native primitives carry no `onContextMenu`, and a listener on the
+ * document is too late: the event has already bubbled. The working approach (the one the
+ * fs-tree plugin uses in this same app) is a `contextmenu` listener on the row's own DOM node,
+ * attached through a ref callback, which calls both preventDefault and stopPropagation.
  */
 
-type Listener = (event: { preventDefault(): void; target: unknown }) => void;
-
-/** Minimal structural view of the DOM, so this file needs no `DOM` lib in tsconfig. */
-interface DomNode {
-  addEventListener(type: string, listener: Listener): void;
-  removeEventListener(type: string, listener: Listener): void;
-}
-function doc(): DomNode | null {
-  if (Platform.OS !== "web") return null;
-  // Accessed through globalThis: the plugin tsconfig ships without the DOM lib by design.
-  const candidate = (globalThis as { document?: DomNode }).document;
-  return candidate ?? null;
+export interface ContextPosition {
+  /** Window coordinates of the right-click. */
+  x: number;
+  y: number;
 }
 
-let installed: { remove(): void } | null = null;
-
-function isInsideRow(target: unknown): boolean {
-  if (!target || typeof target !== "object") return false;
-  const node = target as { closest?: (selector: string) => { } | null };
-  if (typeof node.closest !== "function") return false;
-  // Rows carry data-testid="ws-…"; the plugin menu carries role="menuitem"/"menu".
-  return !!node.closest('[data-testid^="ws-"], [role="menuitem"], [aria-label="Close menu"]');
+interface MinimalElement {
+  addEventListener?: (type: string, listener: (event: MinimalEvent) => void) => void;
+  removeEventListener?: (type: string, listener: (event: MinimalEvent) => void) => void;
 }
 
-function isEditable(target: unknown): boolean {
-  if (!target || typeof target !== "object") return false;
-  const node = target as { closest?: (selector: string) => {} | null; isContentEditable?: boolean };
-  if (node.isContentEditable) return true;
-  return typeof node.closest === "function" && !!node.closest("input, textarea");
+interface MinimalEvent {
+  preventDefault?: () => void;
+  stopPropagation?: () => void;
+  clientX?: number;
+  clientY?: number;
 }
 
-/** Run `onEscape` when the Escape key is pressed. Returns a remover. */
-export function onEscapeKey(onEscape: () => void): { remove(): void } {
+/**
+ * Ref callback: attaches a `contextmenu` listener to the rendered node. Returns a detach
+ * function, or `null` off the web platform so callers can skip the ref entirely.
+ */
+export const attachContextMenu:
+  | ((node: unknown, open: (position: ContextPosition) => void) => () => void)
+  | null =
+  Platform.OS === "web"
+    ? (node, open) => {
+        const el = node as MinimalElement | null;
+        if (!el || typeof el.addEventListener !== "function") return () => {};
+        const listener = (event: MinimalEvent) => {
+          event.preventDefault?.();
+          event.stopPropagation?.();
+          open({ x: event.clientX ?? 0, y: event.clientY ?? 0 });
+        };
+        el.addEventListener("contextmenu", listener);
+        return () => el.removeEventListener?.("contextmenu", listener);
+      }
+    : null;
+
+/** Listen to `type` on a rendered node. Returns a remover, or a no-op off the web platform. */
+export function listenOnNode(node: unknown, type: string, handler: () => void): { remove(): void } {
+  const el = node as MinimalElement | null;
+  if (Platform.OS !== "web" || !el || typeof el.addEventListener !== "function") return { remove() {} };
+  const listener = () => handler();
+  el.addEventListener(type, listener);
+  return { remove: () => el.removeEventListener?.(type, listener) };
+}
+
+/** Run `onKey` for a keydown at the document level. Returns a remover. */
+export function onDocumentKey(key: string, onKey: () => void): { remove(): void } {
   if (Platform.OS !== "web") return { remove() {} };
-  const document = doc();
-  if (!document) return { remove() {} };
-  const listener: Listener = (event) => {
-    const key = (event as { key?: string }).key;
-    if (key === "Escape") onEscape();
+  const document = (globalThis as { document?: MinimalElement }).document;
+  if (!document || typeof document.addEventListener !== "function") return { remove() {} };
+  const listener = (event: MinimalEvent & { key?: string }) => {
+    if (event.key === key) onKey();
   };
-  document.addEventListener("keydown", listener);
-  return { remove: () => document.removeEventListener("keydown", listener) };
-}
-
-/** Cancel the browser context menu for right-clicks on plugin rows. Returns a remover. */
-export function suppressNativeContextMenuOnRows(): { remove(): void } {
-  const document = doc();
-  if (!document) return { remove() {} };
-  if (installed) return installed;
-  const listener: Listener = (event) => {
-    if (isEditable(event.target)) return;
-    if (isInsideRow(event.target)) event.preventDefault();
-  };
-  document.addEventListener("contextmenu", listener);
-  installed = {
-    remove() {
-      document.removeEventListener("contextmenu", listener);
-      installed = null;
-    },
-  };
-  return installed;
+  document.addEventListener("keydown", listener as (event: MinimalEvent) => void);
+  return { remove: () => document.removeEventListener?.("keydown", listener as (event: MinimalEvent) => void) };
 }

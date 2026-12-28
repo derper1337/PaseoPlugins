@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { View, Text } from "react-native";
 import { SectionsView } from "../client/view";
-import { suppressNativeContextMenuOnRows } from "../client/web";
 import { __addBareWorkspace, __getStore, __log, __setDemo, __subscribe } from "./mock-client";
 
 const theme = {
@@ -57,7 +56,6 @@ function Log() {
 }
 
 const queryClient = new QueryClient();
-suppressNativeContextMenuOnRows();
 (globalThis as any).__addBareWorkspace = __addBareWorkspace;
 
 createRoot(document.getElementById("root")!).render(
