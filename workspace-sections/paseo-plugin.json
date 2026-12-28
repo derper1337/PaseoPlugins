@@ -1,9 +1,0 @@
-{
-  "id": "workspace-sections",
-  "name": "Workspace sections",
-  "description": "Sidebar view with custom named, collapsible workspace dividers.",
-  "media": [],
-  "requirements": {
-    "paseo": ">=0.22.4"
-  }
-}
