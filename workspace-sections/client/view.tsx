@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import {
-  getPaseoClient,
-  useHosts,
   usePaseo,
   useSettings,
   useWorkspaces,
@@ -249,42 +247,9 @@ function UnsectionedBlock({
   );
 }
 
-/** Diagnostic: workspace count for one host via the hook query AND via a direct SDK call. */
-function HostCount({ serverId }: { serverId: string }) {
-  const items = useWorkspaces({ hosts: [serverId], orderBy: "name" });
-  const [direct, setDirect] = useState("…");
-  useEffect(() => {
-    let alive = true;
-    const api = getPaseoClient(serverId);
-    Promise.all([
-      api.workspaces.list().then((r: { entries?: unknown[] }) => `ws=${r.entries?.length ?? "?"}`),
-      api.agents.list().then((r: { entries?: unknown[] }) => `agents=${r.entries?.length ?? "?"}`),
-      api.projects.list().then((r: { entries?: unknown[] }) => `projects=${r.entries?.length ?? "?"}`),
-    ])
-      .then((parts) => {
-        if (alive) setDirect(parts.join(" "));
-      })
-      .catch((error: unknown) => {
-        if (alive) setDirect(`err:${error instanceof Error ? error.message.slice(0, 60) : String(error)}`);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [serverId]);
-  return <>{`${serverId.slice(0, 8)}=${items.length}/direct=${direct} `}</>;
-}
-
 export function SectionsView(view: PluginSidebarViewProps) {
   const paseo = usePaseo();
   const settings = useSettings(layout);
-  const hosts = useHosts();
-  const allWorkspaces = useWorkspaces({ orderBy: "name" });
-  const perHost = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of allWorkspaces) counts.set(item.hostId, (counts.get(item.hostId) ?? 0) + 1);
-    return counts;
-  }, [allWorkspaces]);
-  const explicit = hosts.map((h) => h.serverId);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -468,16 +433,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
         >
           workspace-sections {BUILD}
         </Text>
-        <Text
-          testID="host-diag"
-          style={{ color: view.theme.colors.foregroundMuted, fontSize: 10, opacity: 0.6, paddingHorizontal: 12, paddingBottom: 6 }}
-        >
-          hosts: {hosts.map((h) => `${h.label}(${h.serverId.slice(0, 8)}:${h.status})`).join(", ") || "none"} · ws:{" "}
-          {[...perHost.entries()].map(([id, n]) => `${id.slice(0, 8)}=${n}`).join(",") || "0"} · explicit:{" "}
-          {explicit.map((id) => (
-            <HostCount key={id} serverId={id} />
-          ))}
-        </Text>
+
       </ScrollView>
       {controller.drag?.active ? (
         <Animated.View
