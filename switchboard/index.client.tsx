@@ -2,6 +2,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { McpServersSettings } from "./client/settings-screen";
 import { SwitchboardPopover, type SwitchboardStats } from "./client/popover";
 import { registerSidebarChip } from "./client/sidebar-chip";
+import { NewSessionSwitchboardItem } from "./client/new-session-button";
 import { statsRpc } from "./shared/rpc";
 import type { SwitchboardStatsData } from "./shared/rpc";
 
@@ -11,6 +12,7 @@ export default function contribute(client: PluginClientContext) {
   // Экран управления MCP-серверами: Settings → Plugins → Switchboard.
   client.addSettingsScreen({ id: "switchboard", title: "Switchboard", icon: "SlidersHorizontal", Component: McpServersSettings });
   const cleanupSidebarChip = registerSidebarChip(client);
+  client.addNewWorkspaceItem({ id: "switchboard", Component: NewSessionSwitchboardItem });
 
   // Чип в шапке каждого воркспейса.
   const buttons = new Map<

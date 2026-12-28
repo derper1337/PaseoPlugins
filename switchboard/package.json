@@ -23,5 +23,8 @@
     "typescript": "^5.9.3",
     "zod": "^4.4.3"
   },
-  "description": "Tool and MCP switchboard in the session header: live counts, group and per-tool toggles, declarative MCP servers."
+  "description": "Tool and MCP switchboard in the session header: live counts, group and per-tool toggles, declarative MCP servers.",
+  "dependencies": {
+    "react-dom": "^19.1.0"
+  }
 }
