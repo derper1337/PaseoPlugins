@@ -14,8 +14,9 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
-import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
+import { DividerHeader, Heading, ProjectGroupHeading, Rows } from "./rows";
 import { ContextMenu } from "./menu";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { listenOnNode, onDocumentKey } from "./web";
 import {
   DropZone,
@@ -61,6 +62,14 @@ function useMenuFacts(menu: MenuState | null) {
 }
 
 /** Apply the user's manual session order inside one project group; unknown keys keep name order at the end. */
+type Sorting = "manual" | "name" | "last";
+
+/** Sort a project group by the chosen mode. "manual" honours drags; the others sort by snapshot fields. */
+function applySorting(group: Group<WorkspaceRef>, order: readonly string[] | undefined, sorting: Sorting): Group<WorkspaceRef> {
+  if (sorting === "manual") return applyManualOrder(group, order);
+  return group;
+}
+
 function applyManualOrder(group: Group<WorkspaceRef>, order: readonly string[] | undefined): Group<WorkspaceRef> {
   if (!order || order.length === 0) return group;
   const rank = (key: string) => {
@@ -94,25 +103,32 @@ function ProjectGroup({
   view,
   controller,
   order,
+  sorting,
+  collapsedProjects,
   sectionInfo,
   zonePrefix,
   openMenu,
   closeMenu,
   renamingId,
   onRenameEnd,
+  onToggleProject,
 }: {
   group: Group<WorkspaceRef>;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
+  sorting: Sorting;
+  collapsedProjects: readonly string[];
   sectionInfo: DropTargetInfo;
   zonePrefix: string;
   openMenu: OpenMenu;
   closeMenu: () => void;
   renamingId: string | null;
   onRenameEnd: () => void;
+  onToggleProject: (projectKey: string) => void;
 }) {
-  const sorted = useMemo(() => applyManualOrder(group, order), [group, order]);
+  const sorted = useMemo(() => applySorting(group, order, sorting), [group, order, sorting]);
+  const collapsed = collapsedProjects.includes(group.key);
   const areaKey = `${zonePrefix}:area:${group.key}`;
   const info = useMemo<DropTargetInfo>(() => ({ ...sectionInfo }), [sectionInfo]);
   const indicator = useSectionIndicator(controller, [areaKey]);
@@ -121,20 +137,26 @@ function ProjectGroup({
       {group.key === "__noproject" ? (
         <Heading title="No project" view={view} />
       ) : (
-        <ProjectGroupHeading projectKey={group.key} title={group.title} view={view} trailing />
+        <ProjectGroupHeading
+          projectKey={group.key}
+          title={group.title}
+          view={view}
+          collapsed={collapsed}
+          onToggle={() => onToggleProject(group.key)}
+        />
       )}
-      <Rows
-        items={sorted.items}
-        view={view}
-        controller={controller}
-        ordered
-        openMenu={openMenu}
-        closeMenu={closeMenu}
-        renamingId={renamingId}
-        onRenameEnd={onRenameEnd}
-      />
-      {group.key === "__noproject" ? null : (
-        <NewWorkspaceRow projectKey={group.key} title={group.title} view={view} />
+      {collapsed ? null : (
+        <Rows
+          items={sorted.items}
+          view={view}
+          controller={controller}
+          ordered={sorting === "manual"}
+          sortKey={sorting === "manual" ? null : sorting}
+          openMenu={openMenu}
+          closeMenu={closeMenu}
+          renamingId={renamingId}
+          onRenameEnd={onRenameEnd}
+        />
       )}
     </View>
   );
@@ -181,6 +203,9 @@ function SectionBlock({
   openMenu,
   closeMenu,
   openSectionMenu,
+  sorting,
+  collapsedProjects,
+  onToggleProject,
   renamingId,
   onRenameEnd,
 }: {
@@ -194,6 +219,9 @@ function SectionBlock({
   openMenu: OpenMenu;
   closeMenu: () => void;
   openSectionMenu: (sectionId: string) => (at: { x: number; y: number }) => void;
+  sorting: Sorting;
+  collapsedProjects: readonly string[];
+  onToggleProject: (projectKey: string) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -259,6 +287,9 @@ function SectionBlock({
             zonePrefix={`section:${section.id}`}
             openMenu={openMenu}
             closeMenu={closeMenu}
+            sorting={sorting}
+            collapsedProjects={collapsedProjects}
+            onToggleProject={onToggleProject}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -279,6 +310,9 @@ function UnsectionedBlock({
   order,
   openMenu,
   closeMenu,
+  sorting,
+  collapsedProjects,
+  onToggleProject,
   renamingId,
   onRenameEnd,
 }: {
@@ -288,6 +322,9 @@ function UnsectionedBlock({
   order: readonly string[];
   openMenu: OpenMenu;
   closeMenu: () => void;
+  sorting: Sorting;
+  collapsedProjects: readonly string[];
+  onToggleProject: (projectKey: string) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -316,10 +353,57 @@ function UnsectionedBlock({
           zonePrefix="unsectioned"
           openMenu={openMenu}
           closeMenu={closeMenu}
+          sorting={sorting}
+          collapsedProjects={collapsedProjects}
+          onToggleProject={onToggleProject}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
       ))}
+    </View>
+  );
+}
+
+/** Session-order switch, pinned to the sidebar's right edge: manual (drag) / name / last answer. */
+function SortControl({
+  sorting,
+  onChange,
+  view,
+}: {
+  sorting: Sorting;
+  onChange(sorting: Sorting): void;
+  view: PluginSidebarViewProps;
+}) {
+  const theme = view.theme;
+  const options: { id: Sorting; label: string; icon: string }[] = [
+    { id: "manual", label: "Вручную", icon: "GripVertical" },
+    { id: "name", label: "По имени", icon: "ArrowDownAZ" },
+    { id: "last", label: "По дате ответа", icon: "History" },
+  ];
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingRight: 6, paddingVertical: 2 }}>
+      {options.map((option) => {
+        const active = option.id === sorting;
+        return (
+          <Pressable
+            key={option.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Сортировка: ${option.label}`}
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.id)}
+            style={({ pressed }) => ({
+              paddingHorizontal: 7,
+              paddingVertical: 4,
+              borderRadius: 6,
+              marginLeft: 2,
+              backgroundColor: active ? theme.colors.surface2 : pressed ? theme.colors.surface1 : "transparent",
+              cursor: "pointer" as const,
+            })}
+          >
+            <Icon name={option.icon} size={13} color={active ? theme.colors.foreground : theme.colors.foregroundMuted} />
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -551,6 +635,24 @@ export function createSectionsView(openSettings: (id: string) => void) {
     where: (item) => !item.pinnedAt && !!item.project && (settings.status === "ready" ? settings.values.sections : []).some((section) => section.id === String(item.metadata[SECTION_METADATA_KEY] ?? "")),
   });
   const togglePinned = useCallback(() => toggleCollapsed("__pinned"), [toggleCollapsed]);
+  const toggleProject = useCallback(
+    (projectKey: string) => {
+      if (settings.status !== "ready") return;
+      const current = settings.values.collapsedProjects ?? [];
+      const next = current.includes(projectKey)
+        ? current.filter((key) => key !== projectKey)
+        : [...current, projectKey];
+      void settings.save({ ...settings.values, collapsedProjects: next }, settings.revision);
+    },
+    [settings],
+  );
+  const setSorting = useCallback(
+    (sorting: Sorting) => {
+      if (settings.status !== "ready" || settings.values.sorting === sorting) return;
+      void settings.save({ ...settings.values, sorting }, settings.revision);
+    },
+    [settings],
+  );
   const pinnedCollapsed =
     settings.status === "ready" && settings.values.collapsed.includes("__pinned");
 
@@ -598,6 +700,8 @@ export function createSectionsView(openSettings: (id: string) => void) {
 
   const collapsed = new Set(settings.values.collapsed);
   const sections = settings.values.sections;
+  const sorting: Sorting = settings.values.sorting ?? "manual";
+  const collapsedProjects = settings.values.collapsedProjects ?? [];
 
   return (
     <View style={{ flex: 1 }} ref={rootRef} onLayout={measureRoot}>
@@ -609,6 +713,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
         }}
         scrollEventThrottle={100}
       >
+        <SortControl sorting={sorting} onChange={setSorting} view={view} />
         <SectionProjectMap references={sectionedRefs} sectionOrder={sections.map((section) => section.id)}>
           {(knownSections) => (
             <AutoFiler sectionIds={sections.map((section) => section.id)} knownSections={knownSections} />
@@ -621,6 +726,9 @@ export function createSectionsView(openSettings: (id: string) => void) {
           order={settings.values.order ?? []}
           openMenu={openMenu}
           closeMenu={closeMenu}
+          sorting={sorting}
+          collapsedProjects={collapsedProjects}
+          onToggleProject={toggleProject}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -665,6 +773,9 @@ export function createSectionsView(openSettings: (id: string) => void) {
             openMenu={openMenu}
             closeMenu={closeMenu}
             openSectionMenu={openSectionMenu}
+            sorting={sorting}
+            collapsedProjects={collapsedProjects}
+            onToggleProject={toggleProject}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />

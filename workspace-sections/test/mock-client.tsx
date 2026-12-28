@@ -48,6 +48,8 @@ export interface Store {
   sections: { id: string; title: string; icon?: string }[];
   collapsed: string[];
   order: string[];
+  collapsedProjects: string[];
+  sorting: "manual" | "name" | "last";
   workspaces: any[];
   agents: any[];
   log: LogEntry[];
@@ -57,6 +59,8 @@ const store: Store = {
   sections: sectionsFixture.map((s) => ({ ...s })),
   collapsed: [],
   order: [],
+  collapsedProjects: [],
+  sorting: "manual",
   workspaces: workspaceSeeds.map((seed) => ({
     ref: ref("workspace", seed.id),
     hostId,
@@ -71,6 +75,8 @@ const store: Store = {
     projectKey: seed.project ?? null,
     metadata: seed.section ? { workspaceSection: seed.section } : {},
     status: seed.indicator,
+    lastPromptAt: new Date(Date.now() - seed.name.length * 3_600_000).toISOString(),
+    createdAt: new Date(Date.now() - seed.name.length * 7_200_000).toISOString(),
   })),
   agents: workspaceSeeds.map((seed, index) => ({
     ref: ref("agent", `agt_${seed.id}`),
@@ -122,6 +128,8 @@ function buildSnapshot(): Store {
     sections: store.sections.map((s) => ({ ...s })),
     collapsed: [...store.collapsed],
     order: [...store.order],
+    collapsedProjects: [...store.collapsedProjects],
+    sorting: store.sorting,
     workspaces: [...store.workspaces],
     agents: [...store.agents],
     log: [...store.log],
@@ -145,7 +153,7 @@ export function useSettings(_definition: unknown) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
     status: "ready" as const,
-    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order },
+    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting },
     revision: "r1",
     saving: false,
     saveError: null,
@@ -153,6 +161,8 @@ export function useSettings(_definition: unknown) {
       store.sections = values.sections;
       store.collapsed = values.collapsed;
       store.order = values.order ?? [];
+      store.collapsedProjects = values.collapsedProjects ?? [];
+      store.sorting = values.sorting ?? "manual";
       __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;

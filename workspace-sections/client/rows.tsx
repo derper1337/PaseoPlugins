@@ -325,94 +325,78 @@ function AgentMarker({
   return <AgentStatusDot agent={agent} theme={theme} />;
 }
 
+/**
+ * Project header: press toggles its session list; "+" at the far right creates a workspace.
+ * Both controls sit on one row so the plus is pinned to the sidebar edge.
+ */
 export function ProjectHeading({
   reference,
   view,
-  trailing = false,
-  onlyNew = false,
+  collapsed,
+  onToggle,
 }: {
   reference: ProjectRef;
   view: PluginSidebarViewProps;
-  /** When true, only the project title renders; the New workspace action moves below the rows. */
-  trailing?: boolean;
-  /** When true, only the New workspace action renders (placed after the sessions). */
-  onlyNew?: boolean;
+  collapsed: boolean;
+  onToggle: () => void;
 }) {
   const project = useProject(reference);
   const open = useCallback(
     () => view.navigation.openProject(reference),
     [view.navigation, reference],
   );
+  const theme = view.theme;
   const labelStyle = useMemo(
-    () => ({
-      color: view.theme.colors.foreground,
-      fontSize: 13,
-      fontWeight: "700" as const,
-    }),
-    [view.theme],
+    () => ({ color: theme.colors.foreground, fontSize: 13, fontWeight: "700" as const, flex: 1 }),
+    [theme],
   );
   if (!project) return null;
-  if (onlyNew) {
-    return (
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", paddingRight: 4 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`New workspace in ${project.displayName}`}
-        onPress={open}
-        style={(state: { pressed: boolean; hovered?: boolean }) => ({
-          borderRadius: 6,
-          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
-          cursor: "pointer" as const,
-        })}
-      >
-        <Heading title="+ New workspace" view={view} inset />
-      </Pressable>
-    );
-  }
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="header"
-        accessibilityLabel={`Project ${project.displayName}`}
-        onPress={open}
+        accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${project.displayName}`}
+        onPress={onToggle}
         style={(state: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
           alignItems: "center",
-          gap: 6,
-          paddingLeft: 12,
-          paddingRight: 8,
+          gap: 4,
+          flex: 1,
+          paddingLeft: 8,
+          paddingRight: 6,
           paddingTop: 8,
-          paddingBottom: 2,
+          paddingBottom: 4,
           borderRadius: 6,
-          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+          backgroundColor: state.pressed || state.hovered === true ? theme.colors.surface1 : "transparent",
           cursor: "pointer" as const,
         })}
       >
+        <Icon
+          name={collapsed ? "ChevronRight" : "ChevronDown"}
+          size={12}
+          color={theme.colors.foregroundMuted}
+        />
         <ProjectIcon project={reference} displayName={project.displayName} size={14} />
         <Text numberOfLines={1} style={labelStyle}>
           {project.displayName}
         </Text>
       </Pressable>
-      {trailing ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`New workspace in ${project.displayName}`}
-          onPress={open}
-          style={(state: { pressed: boolean; hovered?: boolean }) => ({
-            borderRadius: 6,
-            backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
-            cursor: "pointer" as const,
-          })}
-        >
-          <Heading title="+ New workspace" view={view} />
-        </Pressable>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`New workspace in ${project.displayName}`}
+        onPress={open}
+        style={(state: { pressed: boolean; hovered?: boolean }) => ({
+          paddingHorizontal: 7,
+          paddingVertical: 5,
+          borderRadius: 6,
+          backgroundColor: state.pressed || state.hovered === true ? theme.colors.surface2 : "transparent",
+          cursor: "pointer" as const,
+        })}
+      >
+        <Icon name="Plus" size={13} color={theme.colors.foregroundMuted} />
+      </Pressable>
     </View>
   );
-}
-
-/** The "New workspace" action for a project group, rendered after its sessions. */
-export function NewWorkspaceRow({ projectKey, title, view }: { projectKey: string; title: string | null; view: PluginSidebarViewProps }) {
-  return <ProjectGroupHeading projectKey={projectKey} title={title} view={view} newWorkspaceOnly />;
 }
 
 export function Heading({ title, view, inset = false }: { title: string; view: PluginSidebarViewProps; inset?: boolean }) {
@@ -434,11 +418,14 @@ export function Heading({ title, view, inset = false }: { title: string; view: P
   );
 }
 
+export type SortKey = "name" | "last";
+
 export function Rows({
   items,
   view,
   controller,
   ordered = false,
+  sortKey = null,
   openMenu,
   closeMenu,
   renamingId,
@@ -449,15 +436,42 @@ export function Rows({
   controller: DragController;
   /** When true each row is also an ordering drop zone (drop on the upper/lower half inserts before/after). */
   ordered?: boolean;
+  /** Sort by a snapshot field instead of the given order; null keeps the caller's order. */
+  sortKey?: SortKey | null;
   openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
   closeMenu?: () => void;
   renamingId?: string | null;
   onRenameEnd?: () => void;
 }) {
-  const siblings = useMemo(() => items.map((item) => item.key), [items]);
+  // Sorting needs snapshots: resolve one lightweight key per ref through a child, then order.
+  const [keys, setKeys] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!sortKey) return;
+    setKeys({});
+  }, [sortKey]);
+  const orderedItems = useMemo(() => {
+    if (!sortKey) return items;
+    return [...items].sort((a, b) => {
+      const ka = keys[a.key] ?? "";
+      const kb = keys[b.key] ?? "";
+      if (sortKey === "last") return kb.localeCompare(ka); // newest first
+      return ka.localeCompare(kb);
+    });
+  }, [items, keys, sortKey]);
+  const siblings = useMemo(() => orderedItems.map((item) => item.key), [orderedItems]);
   return (
     <>
-      {items.map((reference) => (
+      {sortKey
+        ? items.map((reference) => (
+            <SortKeyReader
+              key={reference.key}
+              reference={reference}
+              sortKey={sortKey}
+              onKey={(key, value) => setKeys((prev) => (prev[key] === value ? prev : { ...prev, [key]: value }))}
+            />
+          ))
+        : null}
+      {orderedItems.map((reference) => (
         <RowDropZone
           key={reference.key}
           controller={controller}
@@ -473,6 +487,25 @@ export function Rows({
       ))}
     </>
   );
+}
+
+/** Reads one snapshot field for sorting; renders nothing. */
+function SortKeyReader({
+  reference,
+  sortKey,
+  onKey,
+}: {
+  reference: WorkspaceRef;
+  sortKey: SortKey;
+  onKey(key: string, value: string): void;
+}) {
+  const workspace = useWorkspace(reference);
+  useEffect(() => {
+    if (!workspace) return;
+    const value = sortKey === "last" ? (workspace.lastPromptAt ?? workspace.createdAt ?? "") : (workspace.title ?? workspace.name);
+    onKey(reference.key, value);
+  }, [workspace, sortKey, reference.key, onKey]);
+  return null;
 }
 
 function RowDropZone({
@@ -549,21 +582,22 @@ export function ProjectGroupHeading({
   projectKey,
   title,
   view,
-  trailing = false,
-  newWorkspaceOnly = false,
+  collapsed,
+  onToggle,
 }: {
   projectKey: string;
   title: string | null;
   view: PluginSidebarViewProps;
-  trailing?: boolean;
-  newWorkspaceOnly?: boolean;
+  collapsed: boolean;
+  onToggle: () => void;
 }) {
   const projects = useProjects({ orderBy: "displayName" });
   const reference = useMemo(
     () => projects.find((project) => project.key === projectKey) ?? null,
     [projects, projectKey],
   );
-  if (reference) return <ProjectHeading reference={reference} view={view} trailing={trailing} onlyNew={newWorkspaceOnly} />;
-  if (newWorkspaceOnly) return null;
+  if (reference)
+    return <ProjectHeading reference={reference} view={view} collapsed={collapsed} onToggle={onToggle} />;
   return <Heading title={title ?? projectKey} view={view} />;
 }
+
