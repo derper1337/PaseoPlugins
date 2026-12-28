@@ -56382,6 +56382,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     dragPayload,
     zone,
     indicator,
+    onContextMenu,
     showCount = true
   }) {
     const theme2 = view.theme;
@@ -56438,10 +56439,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     );
     const handleProps = dragPayload ? controller.ownHandles(dragPayload, { disabled: view.layout.compact, onTap: onToggle }) : void 0;
+    const headerRef = (0, import_react35.useRef)(null);
+    (0, import_react35.useEffect)(() => {
+      const node2 = headerRef.current;
+      if (!node2 || !attachContextMenu || !onContextMenu) return;
+      return attachContextMenu(node2, onContextMenu);
+    }, [onContextMenu]);
     const body = handleProps ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
       View,
       {
         ...handleProps,
+        ref: headerRef,
         testID: `divider-${title.replace(/\s+/g, "-")}`,
         accessibilityRole: "button",
         accessibilityLabel: `Toggle section ${title}`,
@@ -56933,6 +56941,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     order,
     openMenu,
     closeMenu,
+    openSectionMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56983,7 +56992,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               controller,
               dragPayload: payload,
               zone: { key: headerKey, info },
-              indicator
+              indicator,
+              onContextMenu: openSectionMenu(section.id)
             }
           ),
           /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Collapsible, { collapsed, children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
@@ -57042,273 +57052,398 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       group.key
     )) });
   }
-  function SectionsView(view) {
-    const paseo = usePaseo();
-    const settings = useSettings(layout);
-    const [menu, setMenu] = (0, import_react37.useState)(null);
-    const [renamingId, setRenamingId] = (0, import_react37.useState)(null);
-    const [menuNotice, setMenuNotice] = (0, import_react37.useState)(null);
-    const facts = useMenuFacts(menu);
-    const openMenu = (0, import_react37.useCallback)((reference, at) => {
-      setMenu({ workspace: reference, x: at.x, y: at.y });
-    }, []);
-    const onRenameEnd = (0, import_react37.useCallback)(() => setRenamingId(null), []);
-    const closeMenu = (0, import_react37.useCallback)(() => setMenu((current) => current ? null : current), []);
+  function SectionProjectMap({
+    references,
+    sectionOrder,
+    children
+  }) {
+    const [map2, setMap] = (0, import_react37.useState)(/* @__PURE__ */ new Map());
+    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(import_jsx_runtime26.Fragment, { children: [
+      references.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+        SectionProjectRow,
+        {
+          reference,
+          sectionOrder,
+          report: (projectKey, sectionId) => {
+            setMap((prev) => {
+              const list = prev.get(projectKey) ?? [];
+              if (list.includes(sectionId)) return prev;
+              const next = new Map(prev);
+              next.set(projectKey, [...list, sectionId].sort((a, b) => sectionOrder.indexOf(a) - sectionOrder.indexOf(b)));
+              return next;
+            });
+          }
+        },
+        reference.key
+      )),
+      children(map2)
+    ] });
+  }
+  function SectionProjectRow({
+    reference,
+    report
+  }) {
+    const workspace = useWorkspace(reference);
+    const sectionId = String(workspace?.metadata[SECTION_METADATA_KEY] ?? "");
+    const projectKey = workspace?.project?.key ?? null;
     (0, import_react37.useEffect)(() => {
-      if (!menu) return;
-      const listener = onDocumentKey("Escape", closeMenu);
-      return () => listener.remove();
-    }, [menu, closeMenu]);
-    const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
-    const assign = useMutation({
-      mutationFn: async ({ reference, to }) => {
-        await paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: to });
-      }
+      if (workspace && projectKey && sectionId) report(projectKey, sectionId);
+    }, [workspace, projectKey, sectionId, report]);
+    return null;
+  }
+  function AutoFiler({
+    sectionIds,
+    knownSections
+  }) {
+    const paseo = usePaseo();
+    const decided = (0, import_react37.useRef)(/* @__PURE__ */ new Set());
+    const unsectioned = useWorkspaces({
+      where: (item) => !item.pinnedAt && !sectionIds.includes(String(item.metadata[SECTION_METADATA_KEY] ?? ""))
     });
-    const save = (0, import_react37.useCallback)(
-      (sections2) => {
-        if (settings.status !== "ready") return false;
-        void settings.save({ ...settings.values, sections: [...sections2] }, settings.revision);
-        return true;
+    return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(import_jsx_runtime26.Fragment, { children: unsectioned.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+      AutoFileRow,
+      {
+        reference,
+        knownSections,
+        decide: (projectKey) => {
+          if (decided.current.has(reference.key)) return;
+          decided.current.add(reference.key);
+          const targets = knownSections.get(projectKey);
+          if (!targets || targets.length === 0) return;
+          void paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: targets[0] });
+        }
       },
-      [settings]
-    );
-    const reorderSession = (0, import_react37.useCallback)(
-      (movedKey, beforeKey, half, siblings) => {
-        if (settings.status !== "ready") return;
-        if (!beforeKey || beforeKey === movedKey) return;
-        const saved = settings.values.order ?? [];
-        const rank = (key) => {
-          const index = saved.indexOf(key);
-          return index === -1 ? Number.POSITIVE_INFINITY : index;
-        };
-        const group = [...siblings].sort((a, b) => {
-          const ra = rank(a);
-          const rb = rank(b);
-          return ra === rb ? 0 : ra - rb;
-        });
-        const without = group.filter((key) => key !== movedKey);
-        let at = without.indexOf(beforeKey);
-        if (at === -1) return;
-        if (half === "after") at += 1;
-        without.splice(at, 0, movedKey);
-        const others = saved.filter((key) => !without.includes(key));
-        void settings.save({ ...settings.values, order: [...without, ...others] }, settings.revision);
-      },
-      [settings]
-    );
-    const controller = useDragController(
-      (0, import_react37.useCallback)(
-        (payload, target) => {
-          if (payload.kind === "workspace") {
-            if (target.info.kind === "row") {
-              reorderSession(payload.ref.key, target.info.rowKey ?? null, target.half, target.info.siblings ?? []);
+      reference.key
+    )) });
+  }
+  function AutoFileRow({
+    reference,
+    knownSections,
+    decide
+  }) {
+    const workspace = useWorkspace(reference);
+    (0, import_react37.useEffect)(() => {
+      if (!workspace) return;
+      if (workspace.metadata[SECTION_METADATA_KEY] !== void 0) return;
+      decide(workspace.project?.key ?? `__noproject:${reference.key}`);
+    }, [workspace, decide, reference.key]);
+    return null;
+  }
+  function createSectionsView(openSettings) {
+    return function SectionsView2(view) {
+      const paseo = usePaseo();
+      const settings = useSettings(layout);
+      const [menu, setMenu] = (0, import_react37.useState)(null);
+      const [sectionMenu, setSectionMenu] = (0, import_react37.useState)(null);
+      const [renamingId, setRenamingId] = (0, import_react37.useState)(null);
+      const [menuNotice, setMenuNotice] = (0, import_react37.useState)(null);
+      const facts = useMenuFacts(menu);
+      const openMenu = (0, import_react37.useCallback)((reference, at) => {
+        setSectionMenu(null);
+        setMenu({ kind: "workspace", workspace: reference, x: at.x, y: at.y });
+      }, []);
+      const openSectionMenu = (0, import_react37.useCallback)((sectionId) => (at) => {
+        setMenu(null);
+        setSectionMenu({ kind: "section", sectionId, x: at.x, y: at.y });
+      }, []);
+      const onRenameEnd = (0, import_react37.useCallback)(() => setRenamingId(null), []);
+      const closeMenu = (0, import_react37.useCallback)(() => {
+        setMenu((current) => current ? null : current);
+        setSectionMenu((current) => current ? null : current);
+      }, []);
+      (0, import_react37.useEffect)(() => {
+        if (!menu && !sectionMenu) return;
+        const listener = onDocumentKey("Escape", closeMenu);
+        return () => listener.remove();
+      }, [menu, sectionMenu, closeMenu]);
+      const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
+      const assign = useMutation({
+        mutationFn: async ({ reference, to }) => {
+          await paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: to });
+        }
+      });
+      const save = (0, import_react37.useCallback)(
+        (sections2) => {
+          if (settings.status !== "ready") return false;
+          void settings.save({ ...settings.values, sections: [...sections2] }, settings.revision);
+          return true;
+        },
+        [settings]
+      );
+      const reorderSession = (0, import_react37.useCallback)(
+        (movedKey, beforeKey, half, siblings) => {
+          if (settings.status !== "ready") return;
+          if (!beforeKey || beforeKey === movedKey) return;
+          const saved = settings.values.order ?? [];
+          const rank = (key) => {
+            const index = saved.indexOf(key);
+            return index === -1 ? Number.POSITIVE_INFINITY : index;
+          };
+          const group = [...siblings].sort((a, b) => {
+            const ra = rank(a);
+            const rb = rank(b);
+            return ra === rb ? 0 : ra - rb;
+          });
+          const without = group.filter((key) => key !== movedKey);
+          let at = without.indexOf(beforeKey);
+          if (at === -1) return;
+          if (half === "after") at += 1;
+          without.splice(at, 0, movedKey);
+          const others = saved.filter((key) => !without.includes(key));
+          void settings.save({ ...settings.values, order: [...without, ...others] }, settings.revision);
+        },
+        [settings]
+      );
+      const controller = useDragController(
+        (0, import_react37.useCallback)(
+          (payload, target) => {
+            if (payload.kind === "workspace") {
+              if (target.info.kind === "row") {
+                reorderSession(payload.ref.key, target.info.rowKey ?? null, target.half, target.info.siblings ?? []);
+                return;
+              }
+              const to2 = target.info.kind === "unsorted" ? null : target.info.sectionId ?? null;
+              assign.mutate({ reference: payload.ref, to: to2 });
               return;
             }
-            const to2 = target.info.kind === "unsorted" ? null : target.info.sectionId ?? null;
-            assign.mutate({ reference: payload.ref, to: to2 });
-            return;
-          }
-          if (target.info.kind !== "section" || !target.info.sectionId) return;
-          if (target.info.sectionId === payload.sectionId) return;
-          if (settings.status !== "ready") return;
-          const list = [...settings.values.sections];
-          const from = list.findIndex((section) => section.id === payload.sectionId);
-          if (from < 0) return;
-          const [moved] = list.splice(from, 1);
-          let to = list.findIndex((section) => section.id === target.info.sectionId);
-          if (to < 0) return;
-          if (target.half === "after") to += 1;
-          list.splice(to, 0, moved);
-          save(list);
-        },
-        [assign, save, settings]
-      )
-    );
-    const toggleCollapsed = (0, import_react37.useCallback)(
-      (key) => {
-        if (settings.status !== "ready") return;
-        const collapsed2 = settings.values.collapsed.includes(key) ? settings.values.collapsed.filter((item) => item !== key) : [...settings.values.collapsed, key];
-        void settings.save({ ...settings.values, collapsed: collapsed2 }, settings.revision);
-      },
-      [settings]
-    );
-    const togglePinned = (0, import_react37.useCallback)(() => toggleCollapsed("__pinned"), [toggleCollapsed]);
-    const pinnedCollapsed = settings.status === "ready" && settings.values.collapsed.includes("__pinned");
-    const rootRef = (0, import_react37.useRef)(null);
-    const listRef = (0, import_react37.useRef)(null);
-    (0, import_react37.useEffect)(() => {
-      if (!menu || !listRef.current) return;
-      return listenOnNode(listRef.current, "scroll", closeMenu).remove;
-    }, [menu, closeMenu]);
-    const rootY = (0, import_react37.useRef)(new Animated_default2.Value(0)).current;
-    const [rootBox, setRootBox] = (0, import_react37.useState)({ x: 0, y: 0, w: 360, h: 600 });
-    const measureRoot = (0, import_react37.useCallback)(() => {
-      rootRef.current?.measureInWindow((x, y, w, h) => {
-        rootY.setValue(y);
-        setRootBox((prev) => prev.x === x && prev.y === y && prev.w === w && prev.h === h ? prev : { x, y, w, h });
-      });
-    }, []);
-    (0, import_react37.useEffect)(() => {
-      measureRoot();
-    }, [measureRoot]);
-    const ghostTop = Animated_default2.subtract(controller.pointerY, rootY);
-    const style = (0, import_react37.useMemo)(
-      () => ({ color: view.theme.colors.foreground, paddingHorizontal: 12, paddingVertical: 4 }),
-      [view.theme]
-    );
-    if (settings.status === "loading") return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: "Loading sections\u2026" });
-    if (settings.status !== "ready")
-      return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: settings.error }),
-        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: settings.reload, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "Reload sections", view }) }),
-        settings.status === "invalid" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: settings.reset, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "Reset sections", view }) }) : null
-      ] });
-    const collapsed = new Set(settings.values.collapsed);
-    const sections = settings.values.sections;
-    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { style: { flex: 1 }, ref: rootRef, onLayout: measureRoot, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
-        ForwardedScrollView,
-        {
-          ref: listRef,
-          onScroll: () => {
-            if (controller.drag) controller.remeasure();
-            closeMenu();
+            if (target.info.kind !== "section" || !target.info.sectionId) return;
+            if (target.info.sectionId === payload.sectionId) return;
+            if (settings.status !== "ready") return;
+            const list = [...settings.values.sections];
+            const from = list.findIndex((section) => section.id === payload.sectionId);
+            if (from < 0) return;
+            const [moved] = list.splice(from, 1);
+            let to = list.findIndex((section) => section.id === target.info.sectionId);
+            if (to < 0) return;
+            if (target.half === "after") to += 1;
+            list.splice(to, 0, moved);
+            save(list);
           },
-          scrollEventThrottle: 100,
-          children: [
-            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-              UnsectionedBlock,
-              {
-                sectionIds: sections.map((section) => section.id),
-                view,
-                controller,
-                order: settings.values.order ?? [],
-                openMenu,
-                closeMenu,
-                renamingId,
-                onRenameEnd
-              }
-            ),
-            pinned.length ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { children: [
+          [assign, save, settings]
+        )
+      );
+      const toggleCollapsed = (0, import_react37.useCallback)(
+        (key) => {
+          if (settings.status !== "ready") return;
+          const collapsed2 = settings.values.collapsed.includes(key) ? settings.values.collapsed.filter((item) => item !== key) : [...settings.values.collapsed, key];
+          void settings.save({ ...settings.values, collapsed: collapsed2 }, settings.revision);
+        },
+        [settings]
+      );
+      const sectionedRefs = useWorkspaces({
+        where: (item) => !item.pinnedAt && !!item.project && (settings.status === "ready" ? settings.values.sections : []).some((section) => section.id === String(item.metadata[SECTION_METADATA_KEY] ?? ""))
+      });
+      const togglePinned = (0, import_react37.useCallback)(() => toggleCollapsed("__pinned"), [toggleCollapsed]);
+      const pinnedCollapsed = settings.status === "ready" && settings.values.collapsed.includes("__pinned");
+      const rootRef = (0, import_react37.useRef)(null);
+      const listRef = (0, import_react37.useRef)(null);
+      (0, import_react37.useEffect)(() => {
+        if (!menu && !sectionMenu || !listRef.current) return;
+        return listenOnNode(listRef.current, "scroll", closeMenu).remove;
+      }, [menu, sectionMenu, closeMenu]);
+      const rootY = (0, import_react37.useRef)(new Animated_default2.Value(0)).current;
+      const [rootBox, setRootBox] = (0, import_react37.useState)({ x: 0, y: 0, w: 360, h: 600 });
+      const measureRoot = (0, import_react37.useCallback)(() => {
+        rootRef.current?.measureInWindow((x, y, w, h) => {
+          rootY.setValue(y);
+          setRootBox((prev) => prev.x === x && prev.y === y && prev.w === w && prev.h === h ? prev : { x, y, w, h });
+        });
+      }, []);
+      (0, import_react37.useEffect)(() => {
+        measureRoot();
+      }, [measureRoot]);
+      const ghostTop = Animated_default2.subtract(controller.pointerY, rootY);
+      const style = (0, import_react37.useMemo)(
+        () => ({ color: view.theme.colors.foreground, paddingHorizontal: 12, paddingVertical: 4 }),
+        [view.theme]
+      );
+      if (settings.status === "loading") return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: "Loading sections\u2026" });
+      if (settings.status !== "ready")
+        return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: settings.error }),
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: settings.reload, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "Reload sections", view }) }),
+          settings.status === "invalid" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: settings.reset, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "Reset sections", view }) }) : null
+        ] });
+      const collapsed = new Set(settings.values.collapsed);
+      const sections = settings.values.sections;
+      return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { style: { flex: 1 }, ref: rootRef, onLayout: measureRoot, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
+          ForwardedScrollView,
+          {
+            ref: listRef,
+            onScroll: () => {
+              if (controller.drag) controller.remeasure();
+              closeMenu();
+            },
+            scrollEventThrottle: 100,
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SectionProjectMap, { references: sectionedRefs, sectionOrder: sections.map((section) => section.id), children: (knownSections) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(AutoFiler, { sectionIds: sections.map((section) => section.id), knownSections }) }),
               /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-                DividerHeader,
+                UnsectionedBlock,
                 {
-                  title: "Pinned",
-                  collapsed: pinnedCollapsed,
-                  count: pinned.length,
-                  onToggle: togglePinned,
+                  sectionIds: sections.map((section) => section.id),
                   view,
                   controller,
-                  dragPayload: null,
-                  zone: null,
-                  indicator: "none"
-                }
-              ),
-              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Collapsible, { collapsed: pinnedCollapsed, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-                Rows,
-                {
-                  items: pinned,
-                  view,
-                  controller,
+                  order: settings.values.order ?? [],
                   openMenu,
                   closeMenu,
                   renamingId,
                   onRenameEnd
                 }
-              ) })
-            ] }) : null,
-            sections.map((section, index) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-              SectionBlock,
+              ),
+              pinned.length ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+                  DividerHeader,
+                  {
+                    title: "Pinned",
+                    collapsed: pinnedCollapsed,
+                    count: pinned.length,
+                    onToggle: togglePinned,
+                    view,
+                    controller,
+                    dragPayload: null,
+                    zone: null,
+                    indicator: "none"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Collapsible, { collapsed: pinnedCollapsed, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+                  Rows,
+                  {
+                    items: pinned,
+                    view,
+                    controller,
+                    openMenu,
+                    closeMenu,
+                    renamingId,
+                    onRenameEnd
+                  }
+                ) })
+              ] }) : null,
+              sections.map((section, index) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+                SectionBlock,
+                {
+                  section,
+                  index,
+                  collapsed: collapsed.has(section.id),
+                  onToggle: () => toggleCollapsed(section.id),
+                  view,
+                  controller,
+                  order: settings.values.order ?? [],
+                  openMenu,
+                  closeMenu,
+                  openSectionMenu,
+                  renamingId,
+                  onRenameEnd
+                },
+                section.id
+              )),
+              settings.saveError ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: settings.saveError }) : null,
+              assign.error ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: assign.error.message }) : null,
+              menuNotice ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style: { color: view.theme.colors.statusDanger, fontSize: 11, paddingHorizontal: 12, paddingVertical: 4 }, children: menuNotice }) : null
+            ]
+          }
+        ),
+        controller.drag?.active ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+          Animated_default2.View,
+          {
+            pointerEvents: "none",
+            style: {
+              position: "absolute",
+              left: 10,
+              right: 10,
+              top: ghostTop,
+              zIndex: 20
+            },
+            children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+              View,
               {
-                section,
-                index,
-                collapsed: collapsed.has(section.id),
-                onToggle: () => toggleCollapsed(section.id),
-                view,
-                controller,
-                order: settings.values.order ?? [],
-                openMenu,
-                closeMenu,
-                renamingId,
-                onRenameEnd
-              },
-              section.id
-            )),
-            settings.saveError ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: settings.saveError }) : null,
-            assign.error ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style, children: assign.error.message }) : null,
-            menuNotice ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { style: { color: view.theme.colors.statusDanger, fontSize: 11, paddingHorizontal: 12, paddingVertical: 4 }, children: menuNotice }) : null
-          ]
-        }
-      ),
-      controller.drag?.active ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-        Animated_default2.View,
-        {
-          pointerEvents: "none",
-          style: {
-            position: "absolute",
-            left: 10,
-            right: 10,
-            top: ghostTop,
-            zIndex: 20
-          },
-          children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-            View,
-            {
-              style: {
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                backgroundColor: view.theme.colors.surface2,
-                borderColor: view.theme.colors.border,
-                borderWidth: 1,
-                borderRadius: 8,
-                paddingVertical: 4,
-                paddingHorizontal: 10,
-                opacity: 0.95
-              },
-              children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { numberOfLines: 1, style: { color: view.theme.colors.foreground, fontSize: 12 }, children: controller.drag.payload.label })
-            }
-          )
-        }
-      ) : null,
-      menu ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-        ContextMenu,
-        {
-          x: menu.x - rootBox.x,
-          y: menu.y - rootBox.y,
-          viewportWidth: rootBox.w,
-          viewportHeight: rootBox.h,
-          theme: view.theme,
-          onClose: () => setMenu(null),
-          entries: [
-            {
-              id: "rename",
-              label: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C",
-              onSelect: () => setRenamingId(menu.workspace.key)
-            },
-            {
-              id: "pin",
-              label: facts.pinned ? "\u041E\u0442\u043A\u0440\u0435\u043F\u0438\u0442\u044C" : "\u0417\u0430\u043A\u0440\u0435\u043F\u0438\u0442\u044C",
-              onSelect: () => {
-                void paseo.workspaces.ref(menu.workspace).setPinned(!facts.pinned).catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+                style: {
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: view.theme.colors.surface2,
+                  borderColor: view.theme.colors.border,
+                  borderWidth: 1,
+                  borderRadius: 8,
+                  paddingVertical: 4,
+                  paddingHorizontal: 10,
+                  opacity: 0.95
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { numberOfLines: 1, style: { color: view.theme.colors.foreground, fontSize: 12 }, children: controller.drag.payload.label })
               }
-            },
-            {
-              id: "archive",
-              label: "\u0410\u0440\u0445\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
-              danger: true,
-              disabled: facts.running,
-              onSelect: () => {
-                void paseo.workspaces.ref(menu.workspace).archive().then((result) => {
-                  if (result.archivedAt == null) setMenuNotice(result.error ?? "\u0410\u0440\u0445\u0438\u0432\u0430\u0446\u0438\u044F \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u0430");
-                }).catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+            )
+          }
+        ) : null,
+        sectionMenu && settings.status === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+          ContextMenu,
+          {
+            x: sectionMenu.x - rootBox.x,
+            y: sectionMenu.y - rootBox.y,
+            viewportWidth: rootBox.w,
+            viewportHeight: rootBox.h,
+            theme: view.theme,
+            onClose: closeMenu,
+            entries: [
+              {
+                id: "toggle",
+                label: collapsed.has(sectionMenu.sectionId) ? "\u0420\u0430\u0437\u0432\u0435\u0440\u043D\u0443\u0442\u044C" : "\u0421\u0432\u0435\u0440\u043D\u0443\u0442\u044C",
+                onSelect: () => toggleCollapsed(sectionMenu.sectionId)
+              },
+              {
+                id: "rename",
+                label: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C\u2026",
+                onSelect: () => openSettings("manage")
+              },
+              {
+                id: "remove",
+                label: "\u0423\u0431\u0440\u0430\u0442\u044C \u0440\u0430\u0437\u0434\u0435\u043B\u0438\u0442\u0435\u043B\u044C",
+                danger: true,
+                onSelect: () => {
+                  save(settings.values.sections.filter((section) => section.id !== sectionMenu.sectionId));
+                  toggleCollapsed(sectionMenu.sectionId);
+                }
               }
-            }
-          ]
-        }
-      ) : null
-    ] });
+            ]
+          }
+        ) : null,
+        menu ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+          ContextMenu,
+          {
+            x: menu.x - rootBox.x,
+            y: menu.y - rootBox.y,
+            viewportWidth: rootBox.w,
+            viewportHeight: rootBox.h,
+            theme: view.theme,
+            onClose: () => setMenu(null),
+            entries: [
+              {
+                id: "rename",
+                label: "\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C",
+                onSelect: () => setRenamingId(menu.workspace.key)
+              },
+              {
+                id: "pin",
+                label: facts.pinned ? "\u041E\u0442\u043A\u0440\u0435\u043F\u0438\u0442\u044C" : "\u0417\u0430\u043A\u0440\u0435\u043F\u0438\u0442\u044C",
+                onSelect: () => {
+                  void paseo.workspaces.ref(menu.workspace).setPinned(!facts.pinned).catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+                }
+              },
+              {
+                id: "archive",
+                label: "\u0410\u0440\u0445\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
+                danger: true,
+                disabled: facts.running,
+                onSelect: () => {
+                  void paseo.workspaces.ref(menu.workspace).archive().then((result) => {
+                    if (result.archivedAt == null) setMenuNotice(result.error ?? "\u0410\u0440\u0445\u0438\u0432\u0430\u0446\u0438\u044F \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u0430");
+                  }).catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+                }
+              }
+            ]
+          }
+        ) : null
+      ] });
+    };
   }
 
   // test/harness.tsx
@@ -57351,6 +57486,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     ] });
   }
   var queryClient = new QueryClient();
+  var SectionsView = createSectionsView((id2) => console.log("openSettings", id2));
   globalThis.__addBareWorkspace = __addBareWorkspace;
   (0, import_client3.createRoot)(document.getElementById("root")).render(
     /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [

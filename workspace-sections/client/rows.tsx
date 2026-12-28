@@ -38,6 +38,7 @@ export function DividerHeader({
   dragPayload,
   zone,
   indicator,
+  onContextMenu,
   showCount = true,
 }: {
   title: string;
@@ -51,6 +52,8 @@ export function DividerHeader({
   zone: { key: string; info: DropTargetInfo } | null;
   /** Computed by the caller from the controller's active drop. */
   indicator: DropIndicator;
+  /** Right-click on the divider line opens a section menu (null for the built-in Pinned header). */
+  onContextMenu?: ((at: { x: number; y: number }) => void) | null;
   showCount?: boolean;
 }) {
   const theme = view.theme;
@@ -109,9 +112,17 @@ export function DividerHeader({
   const handleProps = dragPayload
     ? controller.ownHandles(dragPayload, { disabled: view.layout.compact, onTap: onToggle })
     : undefined;
+  // Right-click on the divider: same DOM-level listener as rows, so Electron's menu never appears.
+  const headerRef = useRef<ComponentRef<typeof View> | null>(null);
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node || !attachContextMenu || !onContextMenu) return;
+    return attachContextMenu(node, onContextMenu);
+  }, [onContextMenu]);
   const body = handleProps ? (
     <View
       {...handleProps}
+      ref={headerRef}
       testID={`divider-${title.replace(/\s+/g, "-")}`}
       accessibilityRole="button"
       accessibilityLabel={`Toggle section ${title}`}

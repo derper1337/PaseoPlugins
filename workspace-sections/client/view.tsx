@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import {
@@ -36,7 +36,15 @@ const byName = { orderBy: "name" as const };
 type OpenMenu = (reference: WorkspaceRef, at: { x: number; y: number }) => void;
 
 interface MenuState {
+  kind: "workspace";
   workspace: WorkspaceRef;
+  x: number;
+  y: number;
+}
+
+interface SectionMenuState {
+  kind: "section";
+  sectionId: string;
   x: number;
   y: number;
 }
@@ -172,6 +180,7 @@ function SectionBlock({
   order,
   openMenu,
   closeMenu,
+  openSectionMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -184,6 +193,7 @@ function SectionBlock({
   order: readonly string[];
   openMenu: OpenMenu;
   closeMenu: () => void;
+  openSectionMenu: (sectionId: string) => (at: { x: number; y: number }) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -235,6 +245,7 @@ function SectionBlock({
         dragPayload={payload}
         zone={{ key: headerKey, info }}
         indicator={indicator}
+        onContextMenu={openSectionMenu(section.id)}
       />
       <Collapsible collapsed={collapsed}>
         {sorted.map((group) => (
@@ -313,23 +324,143 @@ function UnsectionedBlock({
   );
 }
 
-export function SectionsView(view: PluginSidebarViewProps) {
+/** Resolves each sectioned workspace's project and folds them into project -> ordered section ids. */
+function SectionProjectMap({
+  references,
+  sectionOrder,
+  children,
+}: {
+  references: readonly WorkspaceRef[];
+  sectionOrder: readonly string[];
+  children: (knownSections: ReadonlyMap<string, string[]>) => ReactNode;
+}) {
+  const [map, setMap] = useState<ReadonlyMap<string, string[]>>(new Map());
+  return (
+    <>
+      {references.map((reference) => (
+        <SectionProjectRow
+          key={reference.key}
+          reference={reference}
+          sectionOrder={sectionOrder}
+          report={(projectKey, sectionId) => {
+            setMap((prev) => {
+              const list = prev.get(projectKey) ?? [];
+              if (list.includes(sectionId)) return prev;
+              const next = new Map(prev);
+              next.set(projectKey, [...list, sectionId].sort((a, b) => sectionOrder.indexOf(a) - sectionOrder.indexOf(b)));
+              return next;
+            });
+          }}
+        />
+      ))}
+      {children(map)}
+    </>
+  );
+}
+
+function SectionProjectRow({
+  reference,
+  report,
+}: {
+  reference: WorkspaceRef;
+  sectionOrder: readonly string[];
+  report(projectKey: string, sectionId: string): void;
+}) {
+  const workspace = useWorkspace(reference);
+  const sectionId = String(workspace?.metadata[SECTION_METADATA_KEY] ?? "");
+  const projectKey = workspace?.project?.key ?? null;
+  useEffect(() => {
+    if (workspace && projectKey && sectionId) report(projectKey, sectionId);
+  }, [workspace, projectKey, sectionId, report]);
+  return null;
+}
+
+/**
+ * Moves freshly created sessions under a divider when their project already lives in one.
+ * Runs once per workspace: a decision is final for the app session so a user who drags a session
+ * back out is never fought by the plugin.
+ */
+function AutoFiler({
+  sectionIds,
+  knownSections,
+}: {
+  /** Section ids in display order; the first one containing the project wins. */
+  sectionIds: readonly string[];
+  /** project key -> ordered section ids that already contain this project. */
+  knownSections: ReadonlyMap<string, string[]>;
+}) {
+  const paseo = usePaseo();
+  const decided = useRef<Set<string>>(new Set());
+  const unsectioned = useWorkspaces({
+    where: (item) => !item.pinnedAt && !sectionIds.includes(String(item.metadata[SECTION_METADATA_KEY] ?? "")),
+  });
+  // Resolve each candidate's project through a per-ref hook; refs are cheap and stable.
+  return (
+    <>
+      {unsectioned.map((reference) => (
+        <AutoFileRow
+          key={reference.key}
+          reference={reference}
+          knownSections={knownSections}
+          decide={(projectKey) => {
+            if (decided.current.has(reference.key)) return;
+            decided.current.add(reference.key);
+            const targets = knownSections.get(projectKey);
+            if (!targets || targets.length === 0) return;
+            void paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: targets[0] });
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+function AutoFileRow({
+  reference,
+  knownSections,
+  decide,
+}: {
+  reference: WorkspaceRef;
+  knownSections: ReadonlyMap<string, string[]>;
+  decide(projectKey: string): void;
+}) {
+  const workspace = useWorkspace(reference);
+  useEffect(() => {
+    if (!workspace) return;
+    if (workspace.metadata[SECTION_METADATA_KEY] !== undefined) return;
+    decide(workspace.project?.key ?? `__noproject:${reference.key}`);
+  }, [workspace, decide, reference.key]);
+  return null;
+}
+
+/** Builds the view with access to client capabilities the props do not carry. */
+export function createSectionsView(openSettings: (id: string) => void) {
+  return function SectionsView(view: PluginSidebarViewProps) {
   const paseo = usePaseo();
   const settings = useSettings(layout);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [sectionMenu, setSectionMenu] = useState<SectionMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [menuNotice, setMenuNotice] = useState<string | null>(null);
   const facts = useMenuFacts(menu);
   const openMenu: OpenMenu = useCallback((reference, at) => {
-    setMenu({ workspace: reference, x: at.x, y: at.y });
+    setSectionMenu(null);
+    setMenu({ kind: "workspace", workspace: reference, x: at.x, y: at.y });
+  }, []);
+  const openSectionMenu = useCallback((sectionId: string) => (at: { x: number; y: number }) => {
+    setMenu(null);
+    setSectionMenu({ kind: "section", sectionId, x: at.x, y: at.y });
   }, []);
   const onRenameEnd = useCallback(() => setRenamingId(null), []);
-  const closeMenu = useCallback(() => setMenu((current) => (current ? null : current)), []);
+  const closeMenu = useCallback(() => {
+    setMenu((current) => (current ? null : current));
+    setSectionMenu((current) => (current ? null : current));
+  }, []);
   useEffect(() => {
-    if (!menu) return;
+    if (!menu && !sectionMenu) return;
     const listener = onDocumentKey("Escape", closeMenu);
     return () => listener.remove();
-  }, [menu, closeMenu]);
+  }, [menu, sectionMenu, closeMenu]);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -415,6 +546,10 @@ export function SectionsView(view: PluginSidebarViewProps) {
     [settings],
   );
 
+  // Project -> ordered section ids that already contain that project (used by AutoFiler).
+  const sectionedRefs = useWorkspaces({
+    where: (item) => !item.pinnedAt && !!item.project && (settings.status === "ready" ? settings.values.sections : []).some((section) => section.id === String(item.metadata[SECTION_METADATA_KEY] ?? "")),
+  });
   const togglePinned = useCallback(() => toggleCollapsed("__pinned"), [toggleCollapsed]);
   const pinnedCollapsed =
     settings.status === "ready" && settings.values.collapsed.includes("__pinned");
@@ -424,9 +559,9 @@ export function SectionsView(view: PluginSidebarViewProps) {
   // Close the anchored menu on any scroll of the list (wheel, trackpad, keyboard): the row it
   // belongs to moves away, and a menu left floating where it was opened is misleading.
   useEffect(() => {
-    if (!menu || !listRef.current) return;
+    if ((!menu && !sectionMenu) || !listRef.current) return;
     return listenOnNode(listRef.current, "scroll", closeMenu).remove;
-  }, [menu, closeMenu]);
+  }, [menu, sectionMenu, closeMenu]);
   const rootY = useRef(new Animated.Value(0)).current;
   const [rootBox, setRootBox] = useState({ x: 0, y: 0, w: 360, h: 600 });
   const measureRoot = useCallback(() => {
@@ -474,6 +609,11 @@ export function SectionsView(view: PluginSidebarViewProps) {
         }}
         scrollEventThrottle={100}
       >
+        <SectionProjectMap references={sectionedRefs} sectionOrder={sections.map((section) => section.id)}>
+          {(knownSections) => (
+            <AutoFiler sectionIds={sections.map((section) => section.id)} knownSections={knownSections} />
+          )}
+        </SectionProjectMap>
         <UnsectionedBlock
           sectionIds={sections.map((section) => section.id)}
           view={view}
@@ -524,6 +664,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
             order={settings.values.order ?? []}
             openMenu={openMenu}
             closeMenu={closeMenu}
+            openSectionMenu={openSectionMenu}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -567,6 +708,38 @@ export function SectionsView(view: PluginSidebarViewProps) {
             </Text>
           </View>
         </Animated.View>
+      ) : null}
+      {sectionMenu && settings.status === "ready" ? (
+        <ContextMenu
+          x={sectionMenu.x - rootBox.x}
+          y={sectionMenu.y - rootBox.y}
+          viewportWidth={rootBox.w}
+          viewportHeight={rootBox.h}
+          theme={view.theme}
+          onClose={closeMenu}
+          entries={[
+            {
+              id: "toggle",
+              label: collapsed.has(sectionMenu.sectionId) ? "Развернуть" : "Свернуть",
+              onSelect: () => toggleCollapsed(sectionMenu.sectionId),
+            },
+            {
+              id: "rename",
+              label: "Переименовать…",
+              onSelect: () => openSettings("manage"),
+            },
+            {
+              id: "remove",
+              label: "Убрать разделитель",
+              danger: true,
+              onSelect: () => {
+                // Sessions stay; without a divider they return to the top of the view.
+                save(settings.values.sections.filter((section) => section.id !== sectionMenu.sectionId));
+                toggleCollapsed(sectionMenu.sectionId);
+              },
+            },
+          ]}
+        />
       ) : null}
       {menu ? (
         <ContextMenu
@@ -612,4 +785,5 @@ export function SectionsView(view: PluginSidebarViewProps) {
       ) : null}
     </View>
   );
+  };
 }

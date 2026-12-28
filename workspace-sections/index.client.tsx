@@ -1,6 +1,6 @@
 import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
-import { SectionsView } from "./client/view";
+import { createSectionsView } from "./client/view";
 import { SectionsManagerScreen } from "./client/manager";
 
 function ManageItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
@@ -15,6 +15,7 @@ function ManageItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export default function contribute(client: PluginClientContext) {
+  const SectionsView = createSectionsView((id) => client.openSettings(id));
   const view = client.addSidebarView({
     id: "sections",
     title: "Sections",
