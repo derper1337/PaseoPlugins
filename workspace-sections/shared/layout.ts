@@ -2,7 +2,7 @@ import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
 /** Bumped on every user-visible iteration so the loaded bundle can be identified in the app. */
-export const BUILD = "v30";
+export const BUILD = "v31";
 
 /** Workspace metadata key that stores the assigned section id ("null" removes it). */
 export const SECTION_METADATA_KEY = "workspaceSection";
@@ -29,8 +29,8 @@ export const layout = defineSettings({
     order: z.array(z.string()).default([]),
     /** Project keys whose session list is collapsed. */
     collapsedProjects: z.array(z.string()).default([]),
-    /** How sessions are ordered inside a project: "manual" honours drags, "name" and "last" sort. */
-    sorting: z.enum(["manual", "name", "last"]).default("manual"),
+    /** Per-project session order: "manual" honours drags, "name" and "last" sort. Absent = manual. */
+    sorting: z.record(z.string(), z.enum(["manual", "name", "last"])).default({}),
   }),
 });
 

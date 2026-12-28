@@ -63,6 +63,10 @@ function useMenuFacts(menu: MenuState | null) {
 
 /** Apply the user's manual session order inside one project group; unknown keys keep name order at the end. */
 type Sorting = "manual" | "name" | "last";
+type SortingMap = Readonly<Record<string, Sorting>>;
+const SORTINGS: Sorting[] = ["manual", "name", "last"];
+const SORT_LABEL: Record<Sorting, string> = { manual: "Вручную", name: "По имени", last: "По дате ответа" };
+const SORT_ICON: Record<Sorting, string> = { manual: "GripVertical", name: "ArrowDownAZ", last: "History" };
 
 /** Sort a project group by the chosen mode. "manual" honours drags; the others sort by snapshot fields. */
 function applySorting(group: Group<WorkspaceRef>, order: readonly string[] | undefined, sorting: Sorting): Group<WorkspaceRef> {
@@ -103,30 +107,34 @@ function ProjectGroup({
   view,
   controller,
   order,
-  sorting,
+  sortingMap,
   collapsedProjects,
   sectionInfo,
   zonePrefix,
   openMenu,
   closeMenu,
+  openSortMenu,
+  onToggleProject,
   renamingId,
   onRenameEnd,
-  onToggleProject,
 }: {
   group: Group<WorkspaceRef>;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
-  sorting: Sorting;
+  /** Per-project sorting modes; a project without an entry is manual. */
+  sortingMap: SortingMap;
   collapsedProjects: readonly string[];
   sectionInfo: DropTargetInfo;
   zonePrefix: string;
   openMenu: OpenMenu;
   closeMenu: () => void;
+  openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
+  onToggleProject: (projectKey: string) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
-  onToggleProject: (projectKey: string) => void;
 }) {
+  const sorting: Sorting = sortingMap[group.key] ?? "manual";
   const sorted = useMemo(() => applySorting(group, order, sorting), [group, order, sorting]);
   const collapsed = collapsedProjects.includes(group.key);
   const areaKey = `${zonePrefix}:area:${group.key}`;
@@ -141,11 +149,14 @@ function ProjectGroup({
           projectKey={group.key}
           title={group.title}
           view={view}
+          sorting={sorting}
           collapsed={collapsed}
           onToggle={() => onToggleProject(group.key)}
+          onSort={openSortMenu(group.key)}
         />
       )}
-      {collapsed ? null : (
+      {/* Sessions stay mounted while collapsed so the height animates instead of snapping. */}
+      <Collapsible collapsed={collapsed}>
         <Rows
           items={sorted.items}
           view={view}
@@ -157,7 +168,7 @@ function ProjectGroup({
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
-      )}
+      </Collapsible>
     </View>
   );
   return (
@@ -203,9 +214,10 @@ function SectionBlock({
   openMenu,
   closeMenu,
   openSectionMenu,
-  sorting,
+  sortingMap,
   collapsedProjects,
   onToggleProject,
+  openSortMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -219,9 +231,10 @@ function SectionBlock({
   openMenu: OpenMenu;
   closeMenu: () => void;
   openSectionMenu: (sectionId: string) => (at: { x: number; y: number }) => void;
-  sorting: Sorting;
+  sortingMap: SortingMap;
   collapsedProjects: readonly string[];
   onToggleProject: (projectKey: string) => void;
+  openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -287,9 +300,10 @@ function SectionBlock({
             zonePrefix={`section:${section.id}`}
             openMenu={openMenu}
             closeMenu={closeMenu}
-            sorting={sorting}
+            sortingMap={sortingMap}
             collapsedProjects={collapsedProjects}
             onToggleProject={onToggleProject}
+            openSortMenu={openSortMenu}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -310,9 +324,10 @@ function UnsectionedBlock({
   order,
   openMenu,
   closeMenu,
-  sorting,
+  sortingMap,
   collapsedProjects,
   onToggleProject,
+  openSortMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -322,9 +337,10 @@ function UnsectionedBlock({
   order: readonly string[];
   openMenu: OpenMenu;
   closeMenu: () => void;
-  sorting: Sorting;
+  sortingMap: SortingMap;
   collapsedProjects: readonly string[];
   onToggleProject: (projectKey: string) => void;
+  openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -353,57 +369,14 @@ function UnsectionedBlock({
           zonePrefix="unsectioned"
           openMenu={openMenu}
           closeMenu={closeMenu}
-          sorting={sorting}
+          sortingMap={sortingMap}
           collapsedProjects={collapsedProjects}
           onToggleProject={onToggleProject}
+          openSortMenu={openSortMenu}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
       ))}
-    </View>
-  );
-}
-
-/** Session-order switch, pinned to the sidebar's right edge: manual (drag) / name / last answer. */
-function SortControl({
-  sorting,
-  onChange,
-  view,
-}: {
-  sorting: Sorting;
-  onChange(sorting: Sorting): void;
-  view: PluginSidebarViewProps;
-}) {
-  const theme = view.theme;
-  const options: { id: Sorting; label: string; icon: string }[] = [
-    { id: "manual", label: "Вручную", icon: "GripVertical" },
-    { id: "name", label: "По имени", icon: "ArrowDownAZ" },
-    { id: "last", label: "По дате ответа", icon: "History" },
-  ];
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingRight: 6, paddingVertical: 2 }}>
-      {options.map((option) => {
-        const active = option.id === sorting;
-        return (
-          <Pressable
-            key={option.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Сортировка: ${option.label}`}
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(option.id)}
-            style={({ pressed }) => ({
-              paddingHorizontal: 7,
-              paddingVertical: 4,
-              borderRadius: 6,
-              marginLeft: 2,
-              backgroundColor: active ? theme.colors.surface2 : pressed ? theme.colors.surface1 : "transparent",
-              cursor: "pointer" as const,
-            })}
-          >
-            <Icon name={option.icon} size={13} color={active ? theme.colors.foreground : theme.colors.foregroundMuted} />
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -524,6 +497,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
   const settings = useSettings(layout);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [sectionMenu, setSectionMenu] = useState<SectionMenuState | null>(null);
+  const [sortMenu, setSortMenu] = useState<{ projectKey: string; x: number; y: number } | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [menuNotice, setMenuNotice] = useState<string | null>(null);
   const facts = useMenuFacts(menu);
@@ -533,18 +507,25 @@ export function createSectionsView(openSettings: (id: string) => void) {
   }, []);
   const openSectionMenu = useCallback((sectionId: string) => (at: { x: number; y: number }) => {
     setMenu(null);
+    setSortMenu(null);
     setSectionMenu({ kind: "section", sectionId, x: at.x, y: at.y });
+  }, []);
+  const openSortMenu = useCallback((projectKey: string) => (at: { x: number; y: number }) => {
+    setMenu(null);
+    setSectionMenu(null);
+    setSortMenu({ projectKey, x: at.x, y: at.y });
   }, []);
   const onRenameEnd = useCallback(() => setRenamingId(null), []);
   const closeMenu = useCallback(() => {
     setMenu((current) => (current ? null : current));
     setSectionMenu((current) => (current ? null : current));
+    setSortMenu((current) => (current ? null : current));
   }, []);
   useEffect(() => {
-    if (!menu && !sectionMenu) return;
+    if (!menu && !sectionMenu && !sortMenu) return;
     const listener = onDocumentKey("Escape", closeMenu);
     return () => listener.remove();
-  }, [menu, sectionMenu, closeMenu]);
+  }, [menu, sectionMenu, sortMenu, closeMenu]);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -646,10 +627,15 @@ export function createSectionsView(openSettings: (id: string) => void) {
     },
     [settings],
   );
-  const setSorting = useCallback(
-    (sorting: Sorting) => {
-      if (settings.status !== "ready" || settings.values.sorting === sorting) return;
-      void settings.save({ ...settings.values, sorting }, settings.revision);
+  const setProjectSorting = useCallback(
+    (projectKey: string, sorting: Sorting) => {
+      if (settings.status !== "ready") return;
+      const current = settings.values.sorting ?? {};
+      if (current[projectKey] === sorting) return;
+      const next = { ...current };
+      if (sorting === "manual") delete next[projectKey];
+      else next[projectKey] = sorting;
+      void settings.save({ ...settings.values, sorting: next }, settings.revision);
     },
     [settings],
   );
@@ -661,9 +647,9 @@ export function createSectionsView(openSettings: (id: string) => void) {
   // Close the anchored menu on any scroll of the list (wheel, trackpad, keyboard): the row it
   // belongs to moves away, and a menu left floating where it was opened is misleading.
   useEffect(() => {
-    if ((!menu && !sectionMenu) || !listRef.current) return;
+    if ((!menu && !sectionMenu && !sortMenu) || !listRef.current) return;
     return listenOnNode(listRef.current, "scroll", closeMenu).remove;
-  }, [menu, sectionMenu, closeMenu]);
+  }, [menu, sectionMenu, sortMenu, closeMenu]);
   const rootY = useRef(new Animated.Value(0)).current;
   const [rootBox, setRootBox] = useState({ x: 0, y: 0, w: 360, h: 600 });
   const measureRoot = useCallback(() => {
@@ -700,7 +686,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
 
   const collapsed = new Set(settings.values.collapsed);
   const sections = settings.values.sections;
-  const sorting: Sorting = settings.values.sorting ?? "manual";
+  const sortingMap: SortingMap = settings.values.sorting ?? {};
   const collapsedProjects = settings.values.collapsedProjects ?? [];
 
   return (
@@ -713,7 +699,6 @@ export function createSectionsView(openSettings: (id: string) => void) {
         }}
         scrollEventThrottle={100}
       >
-        <SortControl sorting={sorting} onChange={setSorting} view={view} />
         <SectionProjectMap references={sectionedRefs} sectionOrder={sections.map((section) => section.id)}>
           {(knownSections) => (
             <AutoFiler sectionIds={sections.map((section) => section.id)} knownSections={knownSections} />
@@ -726,9 +711,10 @@ export function createSectionsView(openSettings: (id: string) => void) {
           order={settings.values.order ?? []}
           openMenu={openMenu}
           closeMenu={closeMenu}
-          sorting={sorting}
+          sortingMap={sortingMap}
           collapsedProjects={collapsedProjects}
           onToggleProject={toggleProject}
+          openSortMenu={openSortMenu}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -773,9 +759,10 @@ export function createSectionsView(openSettings: (id: string) => void) {
             openMenu={openMenu}
             closeMenu={closeMenu}
             openSectionMenu={openSectionMenu}
-            sorting={sorting}
+            sortingMap={sortingMap}
             collapsedProjects={collapsedProjects}
             onToggleProject={toggleProject}
+            openSortMenu={openSortMenu}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -819,6 +806,21 @@ export function createSectionsView(openSettings: (id: string) => void) {
             </Text>
           </View>
         </Animated.View>
+      ) : null}
+      {sortMenu && settings.status === "ready" ? (
+        <ContextMenu
+          x={sortMenu.x - rootBox.x}
+          y={sortMenu.y - rootBox.y}
+          viewportWidth={rootBox.w}
+          viewportHeight={rootBox.h}
+          theme={view.theme}
+          onClose={closeMenu}
+          entries={SORTINGS.map((id) => ({
+            id,
+            label: `${(settings.values.sorting ?? {})[sortMenu.projectKey] === id ? "✓ " : ""}${SORT_LABEL[id]}`,
+            onSelect: () => setProjectSorting(sortMenu.projectKey, id),
+          }))}
+        />
       ) : null}
       {sectionMenu && settings.status === "ready" ? (
         <ContextMenu

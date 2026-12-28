@@ -35893,7 +35893,7 @@
     collapsed: [],
     order: [],
     collapsedProjects: [],
-    sorting: "manual",
+    sorting: {},
     workspaces: workspaceSeeds.map((seed) => ({
       ref: ref("workspace", seed.id),
       hostId,
@@ -35987,7 +35987,7 @@
         store.collapsed = values.collapsed;
         store.order = values.order ?? [];
         store.collapsedProjects = values.collapsedProjects ?? [];
-        store.sorting = values.sorting ?? "manual";
+        store.sorting = values.sorting ?? {};
         __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
         emit();
         return true;
@@ -55818,8 +55818,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       order: external_exports.array(external_exports.string()).default([]),
       /** Project keys whose session list is collapsed. */
       collapsedProjects: external_exports.array(external_exports.string()).default([]),
-      /** How sessions are ordered inside a project: "manual" honours drags, "name" and "last" sort. */
-      sorting: external_exports.enum(["manual", "name", "last"]).default("manual")
+      /** Per-project session order: "manual" honours drags, "name" and "last" sort. Absent = manual. */
+      sorting: external_exports.record(external_exports.string(), external_exports.enum(["manual", "name", "last"])).default({})
     })
   });
 
@@ -56625,8 +56625,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function ProjectHeading({
     reference,
     view,
+    sorting,
     collapsed,
-    onToggle
+    onToggle,
+    onSort
   }) {
     const project = useProject(reference);
     const open2 = (0, import_react35.useCallback)(
@@ -56638,7 +56640,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       () => ({ color: theme2.colors.foreground, fontSize: 13, fontWeight: "700", flex: 1 }),
       [theme2]
     );
+    const sortRef = (0, import_react35.useRef)(null);
+    (0, import_react35.useEffect)(() => {
+      const node2 = sortRef.current;
+      if (!node2 || !attachContextMenu) return;
+      return attachContextMenu(node2, onSort);
+    }, [onSort]);
     if (!project) return null;
+    const icon = { manual: "GripVertical", name: "ArrowDownAZ", last: "History" }[sorting];
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(View, { style: { flexDirection: "row", alignItems: "center", paddingRight: 4 }, children: [
       /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
         MemoedPressable,
@@ -56673,6 +56682,26 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           ]
         }
       ),
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(View, { ref: sortRef, style: { flexDirection: "row" }, children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+        MemoedPressable,
+        {
+          accessibilityRole: "button",
+          accessibilityLabel: `Sort ${project.displayName}: ${sorting}`,
+          onPress: () => {
+            const node2 = sortRef.current;
+            const rect = node2?.getBoundingClientRect?.();
+            onSort(rect ? { x: Math.max(6, rect.right - 150), y: rect.bottom + 2 } : { x: 0, y: 0 });
+          },
+          style: (state) => ({
+            paddingHorizontal: 6,
+            paddingVertical: 5,
+            borderRadius: 6,
+            backgroundColor: state.pressed || state.hovered === true ? theme2.colors.surface2 : "transparent",
+            cursor: "pointer"
+          }),
+          children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Icon, { name: icon, size: 13, color: theme2.colors.foregroundMuted })
+        }
+      ) }),
       /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
         MemoedPressable,
         {
@@ -56837,8 +56866,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     projectKey,
     title,
     view,
+    sorting,
     collapsed,
-    onToggle
+    onToggle,
+    onSort
   }) {
     const projects = useProjects({ orderBy: "displayName" });
     const reference = (0, import_react35.useMemo)(
@@ -56846,7 +56877,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       [projects, projectKey]
     );
     if (reference)
-      return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectHeading, { reference, view, collapsed, onToggle });
+      return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+        ProjectHeading,
+        {
+          reference,
+          view,
+          sorting,
+          collapsed,
+          onToggle,
+          onSort
+        }
+      );
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Heading, { title: title ?? projectKey, view });
   }
 
@@ -56894,6 +56935,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       running: agent?.status === "running" || agent?.status === "initializing"
     };
   }
+  var SORTINGS = ["manual", "name", "last"];
+  var SORT_LABEL = { manual: "\u0412\u0440\u0443\u0447\u043D\u0443\u044E", name: "\u041F\u043E \u0438\u043C\u0435\u043D\u0438", last: "\u041F\u043E \u0434\u0430\u0442\u0435 \u043E\u0442\u0432\u0435\u0442\u0430" };
   function applySorting(group, order, sorting) {
     if (sorting === "manual") return applyManualOrder(group, order);
     return group;
@@ -56924,16 +56967,18 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     view,
     controller,
     order,
-    sorting,
+    sortingMap,
     collapsedProjects,
     sectionInfo,
     zonePrefix,
     openMenu,
     closeMenu,
+    openSortMenu,
+    onToggleProject,
     renamingId,
-    onRenameEnd,
-    onToggleProject
+    onRenameEnd
   }) {
+    const sorting = sortingMap[group.key] ?? "manual";
     const sorted = (0, import_react37.useMemo)(() => applySorting(group, order, sorting), [group, order, sorting]);
     const collapsed = collapsedProjects.includes(group.key);
     const areaKey = `${zonePrefix}:area:${group.key}`;
@@ -56946,11 +56991,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           projectKey: group.key,
           title: group.title,
           view,
+          sorting,
           collapsed,
-          onToggle: () => onToggleProject(group.key)
+          onToggle: () => onToggleProject(group.key),
+          onSort: openSortMenu(group.key)
         }
       ),
-      collapsed ? null : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Collapsible, { collapsed, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
         Rows,
         {
           items: sorted.items,
@@ -56963,7 +57010,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           renamingId,
           onRenameEnd
         }
-      )
+      ) })
     ] });
     return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
       DropZone,
@@ -56999,9 +57046,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     openMenu,
     closeMenu,
     openSectionMenu,
-    sorting,
+    sortingMap,
     collapsedProjects,
     onToggleProject,
+    openSortMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -57067,9 +57115,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               zonePrefix: `section:${section.id}`,
               openMenu,
               closeMenu,
-              sorting,
+              sortingMap,
               collapsedProjects,
               onToggleProject,
+              openSortMenu,
               renamingId,
               onRenameEnd
             },
@@ -57086,9 +57135,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     order,
     openMenu,
     closeMenu,
-    sorting,
+    sortingMap,
     collapsedProjects,
     onToggleProject,
+    openSortMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -57112,48 +57162,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         zonePrefix: "unsectioned",
         openMenu,
         closeMenu,
-        sorting,
+        sortingMap,
         collapsedProjects,
         onToggleProject,
+        openSortMenu,
         renamingId,
         onRenameEnd
       },
       group.key
     )) });
-  }
-  function SortControl({
-    sorting,
-    onChange,
-    view
-  }) {
-    const theme2 = view.theme;
-    const options = [
-      { id: "manual", label: "\u0412\u0440\u0443\u0447\u043D\u0443\u044E", icon: "GripVertical" },
-      { id: "name", label: "\u041F\u043E \u0438\u043C\u0435\u043D\u0438", icon: "ArrowDownAZ" },
-      { id: "last", label: "\u041F\u043E \u0434\u0430\u0442\u0435 \u043E\u0442\u0432\u0435\u0442\u0430", icon: "History" }
-    ];
-    return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { style: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", paddingRight: 6, paddingVertical: 2 }, children: options.map((option) => {
-      const active = option.id === sorting;
-      return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
-        MemoedPressable,
-        {
-          accessibilityRole: "button",
-          accessibilityLabel: `\u0421\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u043A\u0430: ${option.label}`,
-          accessibilityState: { selected: active },
-          onPress: () => onChange(option.id),
-          style: ({ pressed }) => ({
-            paddingHorizontal: 7,
-            paddingVertical: 4,
-            borderRadius: 6,
-            marginLeft: 2,
-            backgroundColor: active ? theme2.colors.surface2 : pressed ? theme2.colors.surface1 : "transparent",
-            cursor: "pointer"
-          }),
-          children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Icon, { name: option.icon, size: 13, color: active ? theme2.colors.foreground : theme2.colors.foregroundMuted })
-        },
-        option.id
-      );
-    }) });
   }
   function SectionProjectMap({
     references,
@@ -57238,6 +57255,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       const settings = useSettings(layout);
       const [menu, setMenu] = (0, import_react37.useState)(null);
       const [sectionMenu, setSectionMenu] = (0, import_react37.useState)(null);
+      const [sortMenu, setSortMenu] = (0, import_react37.useState)(null);
       const [renamingId, setRenamingId] = (0, import_react37.useState)(null);
       const [menuNotice, setMenuNotice] = (0, import_react37.useState)(null);
       const facts = useMenuFacts(menu);
@@ -57247,18 +57265,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }, []);
       const openSectionMenu = (0, import_react37.useCallback)((sectionId) => (at) => {
         setMenu(null);
+        setSortMenu(null);
         setSectionMenu({ kind: "section", sectionId, x: at.x, y: at.y });
+      }, []);
+      const openSortMenu = (0, import_react37.useCallback)((projectKey) => (at) => {
+        setMenu(null);
+        setSectionMenu(null);
+        setSortMenu({ projectKey, x: at.x, y: at.y });
       }, []);
       const onRenameEnd = (0, import_react37.useCallback)(() => setRenamingId(null), []);
       const closeMenu = (0, import_react37.useCallback)(() => {
         setMenu((current) => current ? null : current);
         setSectionMenu((current) => current ? null : current);
+        setSortMenu((current) => current ? null : current);
       }, []);
       (0, import_react37.useEffect)(() => {
-        if (!menu && !sectionMenu) return;
+        if (!menu && !sectionMenu && !sortMenu) return;
         const listener = onDocumentKey("Escape", closeMenu);
         return () => listener.remove();
-      }, [menu, sectionMenu, closeMenu]);
+      }, [menu, sectionMenu, sortMenu, closeMenu]);
       const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
       const assign = useMutation({
         mutationFn: async ({ reference, to }) => {
@@ -57346,10 +57371,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         },
         [settings]
       );
-      const setSorting = (0, import_react37.useCallback)(
-        (sorting2) => {
-          if (settings.status !== "ready" || settings.values.sorting === sorting2) return;
-          void settings.save({ ...settings.values, sorting: sorting2 }, settings.revision);
+      const setProjectSorting = (0, import_react37.useCallback)(
+        (projectKey, sorting) => {
+          if (settings.status !== "ready") return;
+          const current = settings.values.sorting ?? {};
+          if (current[projectKey] === sorting) return;
+          const next = { ...current };
+          if (sorting === "manual") delete next[projectKey];
+          else next[projectKey] = sorting;
+          void settings.save({ ...settings.values, sorting: next }, settings.revision);
         },
         [settings]
       );
@@ -57357,9 +57387,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       const rootRef = (0, import_react37.useRef)(null);
       const listRef = (0, import_react37.useRef)(null);
       (0, import_react37.useEffect)(() => {
-        if (!menu && !sectionMenu || !listRef.current) return;
+        if (!menu && !sectionMenu && !sortMenu || !listRef.current) return;
         return listenOnNode(listRef.current, "scroll", closeMenu).remove;
-      }, [menu, sectionMenu, closeMenu]);
+      }, [menu, sectionMenu, sortMenu, closeMenu]);
       const rootY = (0, import_react37.useRef)(new Animated_default2.Value(0)).current;
       const [rootBox, setRootBox] = (0, import_react37.useState)({ x: 0, y: 0, w: 360, h: 600 });
       const measureRoot = (0, import_react37.useCallback)(() => {
@@ -57385,7 +57415,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         ] });
       const collapsed = new Set(settings.values.collapsed);
       const sections = settings.values.sections;
-      const sorting = settings.values.sorting ?? "manual";
+      const sortingMap = settings.values.sorting ?? {};
       const collapsedProjects = settings.values.collapsedProjects ?? [];
       return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { style: { flex: 1 }, ref: rootRef, onLayout: measureRoot, children: [
         /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
@@ -57398,7 +57428,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             },
             scrollEventThrottle: 100,
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SortControl, { sorting, onChange: setSorting, view }),
               /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SectionProjectMap, { references: sectionedRefs, sectionOrder: sections.map((section) => section.id), children: (knownSections) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(AutoFiler, { sectionIds: sections.map((section) => section.id), knownSections }) }),
               /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 UnsectionedBlock,
@@ -57409,9 +57438,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   order: settings.values.order ?? [],
                   openMenu,
                   closeMenu,
-                  sorting,
+                  sortingMap,
                   collapsedProjects,
                   onToggleProject: toggleProject,
+                  openSortMenu,
                   renamingId,
                   onRenameEnd
                 }
@@ -57457,9 +57487,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   openMenu,
                   closeMenu,
                   openSectionMenu,
-                  sorting,
+                  sortingMap,
                   collapsedProjects,
                   onToggleProject: toggleProject,
+                  openSortMenu,
                   renamingId,
                   onRenameEnd
                 },
@@ -57500,6 +57531,22 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Text, { numberOfLines: 1, style: { color: view.theme.colors.foreground, fontSize: 12 }, children: controller.drag.payload.label })
               }
             )
+          }
+        ) : null,
+        sortMenu && settings.status === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+          ContextMenu,
+          {
+            x: sortMenu.x - rootBox.x,
+            y: sortMenu.y - rootBox.y,
+            viewportWidth: rootBox.w,
+            viewportHeight: rootBox.h,
+            theme: view.theme,
+            onClose: closeMenu,
+            entries: SORTINGS.map((id2) => ({
+              id: id2,
+              label: `${(settings.values.sorting ?? {})[sortMenu.projectKey] === id2 ? "\u2713 " : ""}${SORT_LABEL[id2]}`,
+              onSelect: () => setProjectSorting(sortMenu.projectKey, id2)
+            }))
           }
         ) : null,
         sectionMenu && settings.status === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(

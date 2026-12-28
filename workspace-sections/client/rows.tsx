@@ -326,19 +326,24 @@ function AgentMarker({
 }
 
 /**
- * Project header: press toggles its session list; "+" at the far right creates a workspace.
- * Both controls sit on one row so the plus is pinned to the sidebar edge.
+ * Project header: press toggles the session list (animated by the caller); between the name and
+ * the edge sits the per-project sort button (opens a menu); "+" at the far right creates a workspace.
  */
 export function ProjectHeading({
   reference,
   view,
+  sorting,
   collapsed,
   onToggle,
+  onSort,
 }: {
   reference: ProjectRef;
   view: PluginSidebarViewProps;
+  sorting: "manual" | "name" | "last";
   collapsed: boolean;
   onToggle: () => void;
+  /** Receives the right-click / button position in window coordinates to anchor the sort menu. */
+  onSort: (at: { x: number; y: number }) => void;
 }) {
   const project = useProject(reference);
   const open = useCallback(
@@ -350,7 +355,16 @@ export function ProjectHeading({
     () => ({ color: theme.colors.foreground, fontSize: 13, fontWeight: "700" as const, flex: 1 }),
     [theme],
   );
+  // The sort button opens the plugin menu on press; its DOM node also swallows `contextmenu`
+  // so a right-click there never reaches Electron's native menu.
+  const sortRef = useRef<ComponentRef<typeof View> | null>(null);
+  useEffect(() => {
+    const node = sortRef.current;
+    if (!node || !attachContextMenu) return;
+    return attachContextMenu(node, onSort);
+  }, [onSort]);
   if (!project) return null;
+  const icon = { manual: "GripVertical", name: "ArrowDownAZ", last: "History" }[sorting];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", paddingRight: 4 }}>
       <Pressable
@@ -381,6 +395,26 @@ export function ProjectHeading({
           {project.displayName}
         </Text>
       </Pressable>
+      <View ref={sortRef} style={{ flexDirection: "row" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sort ${project.displayName}: ${sorting}`}
+          onPress={() => {
+            const node = sortRef.current as unknown as { getBoundingClientRect?: () => { right: number; bottom: number } } | null;
+            const rect = node?.getBoundingClientRect?.();
+            onSort(rect ? { x: Math.max(6, rect.right - 150), y: rect.bottom + 2 } : { x: 0, y: 0 });
+          }}
+          style={(state: { pressed: boolean; hovered?: boolean }) => ({
+            paddingHorizontal: 6,
+            paddingVertical: 5,
+            borderRadius: 6,
+            backgroundColor: state.pressed || state.hovered === true ? theme.colors.surface2 : "transparent",
+            cursor: "pointer" as const,
+          })}
+        >
+          <Icon name={icon} size={13} color={theme.colors.foregroundMuted} />
+        </Pressable>
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`New workspace in ${project.displayName}`}
@@ -577,19 +611,22 @@ function RowDropZone({
   );
 }
 
-/** Resolve a project heading from a group key, falling back to plain text. */
 export function ProjectGroupHeading({
   projectKey,
   title,
   view,
+  sorting,
   collapsed,
   onToggle,
+  onSort,
 }: {
   projectKey: string;
   title: string | null;
   view: PluginSidebarViewProps;
+  sorting: "manual" | "name" | "last";
   collapsed: boolean;
   onToggle: () => void;
+  onSort: (at: { x: number; y: number }) => void;
 }) {
   const projects = useProjects({ orderBy: "displayName" });
   const reference = useMemo(
@@ -597,7 +634,16 @@ export function ProjectGroupHeading({
     [projects, projectKey],
   );
   if (reference)
-    return <ProjectHeading reference={reference} view={view} collapsed={collapsed} onToggle={onToggle} />;
+    return (
+      <ProjectHeading
+        reference={reference}
+        view={view}
+        sorting={sorting}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        onSort={onSort}
+      />
+    );
   return <Heading title={title ?? projectKey} view={view} />;
 }
 

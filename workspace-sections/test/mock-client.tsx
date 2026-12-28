@@ -49,7 +49,7 @@ export interface Store {
   collapsed: string[];
   order: string[];
   collapsedProjects: string[];
-  sorting: "manual" | "name" | "last";
+  sorting: Record<string, "manual" | "name" | "last">;
   workspaces: any[];
   agents: any[];
   log: LogEntry[];
@@ -60,7 +60,7 @@ const store: Store = {
   collapsed: [],
   order: [],
   collapsedProjects: [],
-  sorting: "manual",
+  sorting: {},
   workspaces: workspaceSeeds.map((seed) => ({
     ref: ref("workspace", seed.id),
     hostId,
@@ -162,7 +162,7 @@ export function useSettings(_definition: unknown) {
       store.collapsed = values.collapsed;
       store.order = values.order ?? [];
       store.collapsedProjects = values.collapsedProjects ?? [];
-      store.sorting = values.sorting ?? "manual";
+      store.sorting = values.sorting ?? {};
       __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;
