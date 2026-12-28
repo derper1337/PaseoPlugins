@@ -1,5 +1,5 @@
 import { Pressable, Text, View, TextInput, ScrollView } from "react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PluginButtonContentProps } from "@getpaseo/plugin/client";
 import { usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import type { McpHealthItem } from "../shared/rpc";
@@ -67,9 +67,22 @@ export function SwitchboardPopover(props: PluginButtonContentProps & { onStats?:
     GROUPS.filter((g) => groups[g.id] ?? true).reduce((s, g) => s + g.tok, 0) -
     TOOLS.filter((t) => (groups[t.g] ?? true) && disabled.includes(t.name)).reduce((s, t) => s + t.tok, 0);
 
-  useEffect(() => {
-    props.onStats?.({ active: activeTools, total: TOOLS.length, mcpOn, mcpTotal: servers.length, after });
+  // ВАЖНО: update({label}) при открытом поповере закрывает его поверхность (контракт
+  // хоста) и может зациклить рендер. Поэтому статы уходят в чип ТОЛЬКО в момент
+  // закрытия поповера (unmount), а не на каждый рендер.
+  const statsRef = useRef<SwitchboardStats>({
+    active: activeTools,
+    total: TOOLS.length,
+    mcpOn,
+    mcpTotal: servers.length,
+    after,
   });
+  const onStatsRef = useRef(props.onStats);
+  onStatsRef.current = props.onStats;
+  statsRef.current = { active: activeTools, total: TOOLS.length, mcpOn, mcpTotal: servers.length, after };
+  useEffect(() => {
+    return () => onStatsRef.current?.(statsRef.current);
+  }, []);
 
   async function patchGroups(next: Record<string, boolean>) {
     setGroups(next);

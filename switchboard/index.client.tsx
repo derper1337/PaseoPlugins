@@ -16,6 +16,7 @@ export default function contribute(client: PluginClientContext) {
     ReturnType<typeof client.addHeaderButton>
   >();
   let lastStats: SwitchboardStatsData | undefined;
+  const lastLabel = new Map<string, string>();
   let releaseList: (() => void) | undefined;
   let disposed = false;
 
@@ -23,10 +24,18 @@ export default function contribute(client: PluginClientContext) {
     return `${stats.active} инстр. · ${stats.mcpOn} MCP`;
   }
 
+  /** Обновляет лейбл только при реальном изменении — рвёт возможные циклы рендера. */
+  function setLabel(workspaceId: string, stats: { active: number; mcpOn: number }) {
+    const l = label(stats);
+    if (lastLabel.get(workspaceId) === l) return;
+    lastLabel.set(workspaceId, l);
+    buttons.get(workspaceId)?.update({ label: l });
+  }
+
   async function seedLabels() {
     try {
       lastStats = await client.rpc(statsRpc, {});
-      for (const [, reg] of buttons) reg.update({ label: label(lastStats) });
+      for (const [wsId] of buttons) setLabel(wsId, lastStats);
     } catch {
       // чип останется с прошлым значением
     }
@@ -40,14 +49,11 @@ export default function contribute(client: PluginClientContext) {
       button: {
         title: "Switchboard",
         icon: "SlidersHorizontal",
-        label: lastStats ? label(lastStats) : "…",
+        label: lastLabel.get(workspaceId) ?? (lastStats ? label(lastStats) : "…"),
         behavior: {
           kind: "popover",
           Content: (props) => (
-            <SwitchboardPopover
-              {...props}
-              onStats={(stats) => buttons.get(workspaceId)?.update({ label: label(stats) })}
-            />
+            <SwitchboardPopover {...props} onStats={(stats) => setLabel(workspaceId, stats)} />
           ),
         },
       },
