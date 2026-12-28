@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import {
+  getPaseoClient,
   useHosts,
   usePaseo,
   useSettings,
@@ -248,10 +249,25 @@ function UnsectionedBlock({
   );
 }
 
-/** Diagnostic: workspace count for one explicitly queried host. */
+/** Diagnostic: workspace count for one host via the hook query AND via a direct SDK call. */
 function HostCount({ serverId }: { serverId: string }) {
   const items = useWorkspaces({ hosts: [serverId], orderBy: "name" });
-  return <>{`${serverId.slice(0, 8)}=${items.length} `}</>;
+  const [direct, setDirect] = useState("…");
+  useEffect(() => {
+    let alive = true;
+    getPaseoClient(serverId)
+      .workspaces.list()
+      .then((result: { entries?: unknown[] }) => {
+        if (alive) setDirect(String(result.entries?.length ?? "?"));
+      })
+      .catch((error: unknown) => {
+        if (alive) setDirect(`err:${error instanceof Error ? error.message.slice(0, 40) : String(error)}`);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [serverId]);
+  return <>{`${serverId.slice(0, 8)}=${items.length}/direct=${direct} `}</>;
 }
 
 export function SectionsView(view: PluginSidebarViewProps) {
