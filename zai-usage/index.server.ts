@@ -19,6 +19,9 @@ export default function contribute(server: PluginServerContext) {
   server.registerUsageSource({
     id: "zai-glm",
     label: "Z.AI GLM Coding Plan",
+    // Своя иконка вместо generic-gauge приложения: глиф нарисован с отступами
+    // внутри viewBox и не обрезается в узкой строке сводки usage.
+    icon: "assets/gauge.svg",
     // Ассоциация с провайдером pi — карточка по умолчанию видна в Usage у pi-сессий.
     providers: ["pi"],
     input: connectionInput,
