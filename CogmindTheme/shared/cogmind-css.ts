@@ -108,15 +108,18 @@ export function buildCogmindCss(settings: CogmindSettings): string {
 #${COGMIND_IDS.spinner} svg * { stroke-dasharray: 4 2.5 !important; stroke-linecap: square !important; }
 [style*="rotate"] svg { shape-rendering: crispEdges; }`);
 
-  // The scroll-to-bottom affordance: pinned to the bottom-right corner of
-  // the viewport, terminal green, clearly separated from body text.
+  // The scroll-to-bottom affordance, anchored by JS to the input block
+  // (composer card + pill shelf) through custom properties — see
+  // placeScrollButton in client/web.ts. The fallbacks keep the old fixed
+  // spot until the first measurement. Terminal green, clearly separated
+  // from body text.
   parts.push(`
 [data-${COGMIND_IDS.scrollBtn}] {
   position: fixed !important;
   left: auto !important;
-  top: auto !important;
-  right: 18px !important;
-  bottom: 120px !important;
+  top: var(--cogmind-sb-top, auto) !important;
+  right: var(--cogmind-sb-right, 18px) !important;
+  bottom: var(--cogmind-sb-bottom, 120px) !important;
   transform: none !important;
   margin: 0 !important;
   z-index: 40 !important;

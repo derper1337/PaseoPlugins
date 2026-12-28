@@ -18,13 +18,17 @@ an optional CRT layer on top.
   inlined in the plugin, so nothing loads from the network.
 - **Square corners** (web/desktop): every border radius is removed, matching
   Cogmind's hard-edged panels.
-- **Message jump widget** (web/desktop): a compact ▲▼ pad near the chat's
-  bottom-left that jumps to your previous / next message. Complements the
-  built-in outline rail with sequential stepping. The pad is placement-aware:
-  it docks in the composer's left gutter when there is room, else under the
-  composer, else at the transcript's bottom-left corner walking upward past
-  interactive rows — it never covers clickable app elements (turn footers,
-  subagent chips, composer controls). Toggles via Settings → Plugins →
+- **Message jump widget** (web/desktop): a compact ▲▼ pad that jumps to
+  your previous / next message. Complements the built-in outline rail with
+  sequential stepping. Both the pad and the app's own scroll-to-bottom
+  button are anchored to the *input block* — the composer card together
+  with the pill shelf (diff stat, plugin pills, subagent chips) the app
+  pins right above it: in the block's side gutter, vertically centred, when
+  the gutter is wide enough; otherwise directly above it with the pad flush
+  left above the shelf and the scroll button flush right above the card,
+  8px clear of both. Positions derive from layout rects only, never from
+  transcript content, so scrolling never makes the controls jump; they may
+  float over text or a turn footer. Toggles via Settings → Plugins →
   Cogmind Theme, Ctrl+K ("Cogmind: jump …") or Mod+Alt+ArrowUp /
   Mod+Alt+ArrowDown.
 

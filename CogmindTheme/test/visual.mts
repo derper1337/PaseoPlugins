@@ -203,40 +203,62 @@ assert.ok(
   `REGRESSION: real click on scroll-to-bottom did not reach the bottom (scrollTop=${scrolledDown?.scrollTop})`,
 );
 
-// 6. Jump widget: present, visible, and — the actual guarantee — never
-//    covering interactive app elements (turn footer, subagent chips,
-//    composer controls, outline rail). It may float over plain text.
-const jumpProbe = await page.evaluate(() => {
-  const w = document.getElementById("cogmind-jump-widget");
-  if (!w) return { present: false };
-  const wr = w.getBoundingClientRect();
-  const points = [
-    [wr.x + 4, wr.y + wr.height / 2],
-    [wr.x + wr.width - 4, wr.y + wr.height / 2],
-    [wr.x + wr.width / 2, wr.y + 4],
-    [wr.x + wr.width / 2, wr.y + wr.height - 4],
-  ];
-  const blocked: string[] = [];
-  for (const [px, py] of points) {
-    for (const el of document.elementsFromPoint(px, py) as HTMLElement[]) {
-      if (el === w || el.closest("#cogmind-jump-widget")) continue;
-      if (el.closest('button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]')) {
-        blocked.push(el.closest('button, a, input, textarea, [role="button"], [role="tab"]')!.tagName + ":" + (el.closest('[data-testid]')?.getAttribute("data-testid") ?? ""));
-        break;
+// 6. Jump widget: present, visible, docked to the input block (composer
+//    card + pill shelf) and — the actual guarantee — rock-steady while the
+//    transcript scrolls. An earlier content-aware placement walked the pad
+//    upward past clickable rows and made it teleport on every scroll.
+const jumpProbe = () =>
+  page.evaluate(() => {
+    const info = (el: Element | null) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) };
+    };
+    const w = document.getElementById("cogmind-jump-widget");
+    const card = document.querySelector('[data-testid="message-input-root"]');
+    const pill = document.querySelector('[data-testid="composer-diff-stat-pill"], [data-testid="composer-track-scroll"]');
+    const pr = pill?.getBoundingClientRect();
+    const cr = card?.getBoundingClientRect();
+    const blockTop = Math.min(cr?.y ?? Infinity, pr && pr.width > 0 ? pr.y : Infinity);
+    const wr = w?.getBoundingClientRect();
+    return {
+      present: !!w,
+      display: w ? getComputedStyle(w).display : null,
+      pad: info(w),
+      card: info(card),
+      blockTop: Math.round(blockTop),
+      // Docked = flush with the block's left edge, sitting just above it,
+      // or centred in a wide left gutter (same y-centre as the block).
+      flushLeft: !!wr && !!cr ? Math.abs(wr.x - cr.x) <= 1 : false,
+      gapAbove: wr ? Math.round(blockTop - wr.bottom) : null,
+    };
+  });
+const jumpProbe0 = await jumpProbe();
+console.log("jump widget:", JSON.stringify(jumpProbe0));
+assert.ok(jumpProbe0.present, "jump widget must exist in the DOM");
+assert.notEqual(jumpProbe0.display, "none", "jump widget must be visible when a transcript exists");
+assert.ok(jumpProbe0.flushLeft, "REGRESSION: jump widget must line up with the input window's left edge");
+assert.ok(
+  jumpProbe0.gapAbove !== null && jumpProbe0.gapAbove >= 8,
+  `REGRESSION: jump widget must keep a gap above the input block (got ${jumpProbe0.gapAbove})`,
+);
+{
+  const before = await findTranscript();
+  const y0 = jumpProbe0.pad?.y;
+  await page.evaluate((top) => {
+    for (const el of Array.from(document.querySelectorAll("body *")) as HTMLElement[]) {
+      const cs = getComputedStyle(el);
+      if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && el.clientHeight > 300 && el.querySelector('[data-testid="user-message"]')) {
+        el.scrollTop = Math.max(0, top - 220);
+        return;
       }
     }
-  }
-  return {
-    present: true,
-    display: getComputedStyle(w).display,
-    rect: { x: Math.round(wr.x), y: Math.round(wr.y), w: Math.round(wr.width), h: Math.round(wr.height) },
-    blocked,
-  };
-});
-console.log("jump widget:", JSON.stringify(jumpProbe));
-assert.ok(jumpProbe.present, "jump widget must exist in the DOM");
-assert.notEqual(jumpProbe.display, "none", "jump widget must be visible when a transcript exists");
-assert.deepEqual(jumpProbe.blocked, [], "REGRESSION: jump widget must never cover interactive app elements");
+  }, before?.scrollTop ?? 0);
+  await page.waitForTimeout(1500);
+  const jumpProbe1 = await jumpProbe();
+  console.log(`jump widget after scroll: y ${y0} -> ${jumpProbe1.pad?.y}`);
+  assert.equal(jumpProbe1.pad?.y, y0, "REGRESSION: jump widget must not move while the transcript scrolls");
+}
 
 const userOffsets = () =>
   page.evaluate(() => {

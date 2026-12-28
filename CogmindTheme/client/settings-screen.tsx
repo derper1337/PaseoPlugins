@@ -102,7 +102,7 @@ export function CogmindSettingsScreen({ theme }: PluginSurfaceProps) {
         <SettingsCard>
           <SettingsSwitch
             label="Jump widget (▲▼)"
-            hint={web ? "▲▼ pad in the bottom-left corner of the chat: jump to your previous / next message. Hotkeys: Mod+Alt+Up / Mod+Alt+Down." : "Web/desktop only"}
+            hint={web ? "▲▼ pad docked above the input box, flush with its left edge: jump to your previous / next message. Hotkeys: Mod+Alt+Up / Mod+Alt+Down." : "Web/desktop only"}
             value={settings.jumpWidget}
             disabled={!web}
             onValueChange={(jumpWidget) => update({ jumpWidget })}

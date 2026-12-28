@@ -43,9 +43,11 @@ declare const document: {
   head: { appendChild<T>(node: T): T };
   // The overlay must live in the body: nothing inside <head> is ever rendered.
   body: { appendChild<T>(node: T): T } | null;
+  documentElement: { style: { setProperty(name: string, value: string): void; removeProperty(name: string): void } } | null;
   createElement(tagName: string): CogmindEl & { innerHTML: string };
   createTextNode(text: string): unknown;
   getElementById(id: string): CogmindEl | null;
+  querySelector(selector: string): CogmindEl | null;
   querySelectorAll(selector: string): ArrayLike<CogmindEl>;
   elementsFromPoint(x: number, y: number): ArrayLike<CogmindEl>;
 };
@@ -172,6 +174,10 @@ export function removeCogmindStyles(): void {
   document.getElementById(COGMIND_IDS.style)?.remove();
   document.getElementById(COGMIND_IDS.overlay)?.remove();
   document.getElementById(COGMIND_IDS.jumpWidget)?.remove();
+  // Drop the scroll-button anchor so the app's own placement returns.
+  document.documentElement?.style.removeProperty("--cogmind-sb-top");
+  document.documentElement?.style.removeProperty("--cogmind-sb-right");
+  document.documentElement?.style.removeProperty("--cogmind-sb-bottom");
   for (const el of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.band}]`))) {
     el.remove();
   }
@@ -210,6 +216,14 @@ function viewportH(): number {
     return (globalThis as { innerHeight?: number }).innerHeight ?? 900;
   } catch {
     return 900;
+  }
+}
+
+function viewportW(): number {
+  try {
+    return (globalThis as { innerWidth?: number }).innerWidth ?? 1440;
+  } catch {
+    return 1440;
   }
 }
 
@@ -365,9 +379,11 @@ function ensureJumpWidget(): CogmindEl | null {
   return w;
 }
 
-/** Position / show / hide the widget against the live transcript rect.
- * Runs on every debounced DOM scan, so pane resizes and sidebar toggles
- * keep the pad in a free spot near the chat's bottom-left. */
+/** Position / show / hide the pad and anchor the scroll button against the
+ * live transcript + composer rects. Runs on every debounced DOM scan, so
+ * pane resizes, sidebar toggles and composer growth keep both controls
+ * docked to the input window. Positions derive from layout rects only —
+ * never from transcript content — so scrolling never makes them jump. */
 function updateJumpWidget(): void {
   if (!settings().jumpWidget) {
     removeJumpWidget();
@@ -381,84 +397,155 @@ function updateJumpWidget(): void {
     return;
   }
   const tr = rect(scroller);
-  const spot = findJumpSpot(tr, w);
+  const card = findComposer();
+  const block = card ? composerBlock(card) : null;
+  placeScrollButton(block, card);
+  const spot = findJumpSpot(tr, block);
   w.style.display = "flex";
   w.style.left = `${Math.round(spot.x)}px`;
   w.style.top = `${Math.round(spot.y)}px`;
 }
 
-const JUMP_W = 56;
-const JUMP_H = 30;
-const INTERACTIVE_SEL =
-  'button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]';
+// Must mirror the CSS in buildCogmindCss: two 30px buttons with a 4px gap.
+// (An earlier 56 here under-counted the pad, so the gutter test never let it
+// dock beside the composer and it drifted up over the transcript instead.)
+const JUMP_BTN = 30;
+const JUMP_GAP = 4;
+const JUMP_W = JUMP_BTN * 2 + JUMP_GAP;
+const JUMP_H = JUMP_BTN;
+/** Breathing room between a control and the input block / window edges. */
+const JUMP_MARGIN = 8;
+/** Assumed scroll-to-bottom size until the real button is on screen. */
+const SCROLL_BTN_FALLBACK = 48;
 
-/** True when any interactive app element sits under the widget rect: our
- * pad must never steal clicks from the turn footer, subagent chips,
- * composer controls or the outline rail. pointer-events:none decorations
- * (CRT overlay, bands) are skipped by hit testing automatically. */
-function coversInteractive(x: number, y: number, widget: CogmindEl): boolean {
-  const points: Array<[number, number]> = [
-    [x + 4, y + JUMP_H / 2],
-    [x + JUMP_W - 4, y + JUMP_H / 2],
-    [x + JUMP_W / 2, y + 4],
-    [x + JUMP_W / 2, y + JUMP_H - 4],
-  ];
-  for (const [px, py] of points) {
-    let stack: ArrayLike<CogmindEl>;
-    try {
-      stack = document.elementsFromPoint(px, py);
-    } catch {
-      return true;
-    }
-    for (const el of Array.from(stack)) {
-      // Anything belonging to the widget itself (buttons, svg, paths) is safe.
-      if (el === widget || el.closest(`#${COGMIND_IDS.jumpWidget}`)) continue;
-      if (el.closest(INTERACTIVE_SEL)) return true;
-      // Non-interactive paint above is fine (e.g. the CRT overlay is
-      // pointer-events:none and never shows up here); keep scanning down
-      // the stack for an interactive element.
-    }
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Last measured size of the app's scroll-to-bottom button (it is only
+ * mounted while the transcript is detached from the bottom). */
+let scrollBtnSize: { w: number; h: number } | null = null;
+
+/** Rects of the chat outline rail — the only interactive thing that may live
+ * in the transcript's side gutters. Read geometrically, never by hit-testing
+ * transcript content: hit-testing made the controls jump while scrolling. */
+function outlineRailRects(): Box[] {
+  const out: Box[] = [];
+  for (const el of Array.from(document.querySelectorAll('[data-testid="chat-outline-rail"]'))) {
+    const r = rect(el);
+    if (r.width > 0 && r.height > 0) out.push(r);
   }
-  return false;
+  return out;
 }
 
-/** Free-spot search, best candidate first:
- * 1. the composer's left gutter (dead space on wide layouts),
- * 2. the strip between the composer and the window bottom,
- * 3. the transcript's bottom-left corner, nudged upward past anything
- *    interactive (turn footers, subagent chips, the outline rail). */
-function findJumpSpot(tr: { x: number; y: number; width: number; height: number }, widget: CogmindEl): { x: number; y: number } {
-  let composer: { x: number; y: number; width: number; height: number } | null = null;
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+/** The composer card: the bordered input box the user types into. Primary
+ * hook is the app's own test id; the fallback walks up from a visible
+ * textarea in the lower half of the window to its first bordered ancestor,
+ * so the pad keeps docking even if the test id is renamed. */
+function findComposer(): Box | null {
   for (const el of Array.from(document.querySelectorAll('[data-testid="message-input-root"]'))) {
     const r = rect(el);
-    if (r.width > 120 && r.height > 40) {
-      composer = r;
-      break;
+    if (r.width > 120 && r.height > 40) return r;
+  }
+  const vh = viewportH();
+  for (const el of Array.from(document.querySelectorAll("textarea"))) {
+    const tr = rect(el);
+    if (tr.width < 120 || tr.height < 16 || tr.y < vh * 0.5) continue;
+    let host = el.parentElement;
+    for (let guard = 0; host && guard < 6; guard++, host = host.parentElement) {
+      const r = rect(host);
+      if (r.width > 120 && r.height >= 40 && r.height < vh * 0.8 && r.y + r.height > vh * 0.5) return r;
     }
   }
-
-  // 1. Left of the composer card.
-  if (composer && composer.x - tr.x >= JUMP_W + 20) {
-    const x = composer.x - JUMP_W - 8;
-    const y = composer.y + Math.max(0, (composer.height - JUMP_H) / 2);
-    return { x, y: Math.min(Math.max(y, composer.y - 2), composer.y + composer.height - JUMP_H) };
-  }
-
-  // 2. Under the composer, above the window edge.
-  const vh = viewportH();
-  if (composer && vh - (composer.y + composer.height) >= JUMP_H + 10) {
-    return { x: tr.x + 10, y: composer.y + composer.height + 6 };
-  }
-
-  // 3. Bottom-left of the transcript, walking up over interactive rows.
-  let x = tr.x + 10;
-  let y = tr.y + tr.height - JUMP_H - 8;
-  for (let i = 0; i < 12 && y > tr.y + 8; i++) {
-    if (!coversInteractive(x, y, widget)) break;
-    y -= 36;
-  }
-  return { x, y };
+  return null;
 }
+
+/** The input block as the user sees it: the composer card plus the pill
+ * shelf the app pins right above it in the same column (diff stat, plugin
+ * pills, subagent chips). The shelf is absolutely positioned in the stream
+ * container, not inside the card, so the card alone would make the pad sit
+ * glued to the "+n -m" chip. Returns the union; the card alone when the
+ * shelf is hidden (e.g. while a draft is being typed). */
+function composerBlock(card: Box): Box {
+  let top = card.y;
+  for (const el of Array.from(
+    document.querySelectorAll('[data-testid="composer-track-scroll"], [data-testid="composer-diff-stat-pill"]'),
+  )) {
+    const r = rect(el);
+    if (r.width <= 0 || r.height <= 0) continue;
+    // Must share the card's column and sit directly above it.
+    if (r.x + r.width < card.x - 1 || r.x > card.x + card.width + 1) continue;
+    if (r.y + r.height > card.y + 1 || r.y + r.height < card.y - 160) continue;
+    top = Math.min(top, r.y);
+  }
+  return { x: card.x, y: top, width: card.width, height: card.y + card.height - top };
+}
+
+/** Anchor the app's own scroll-to-bottom button to the composer through
+ * custom properties consumed by the stylesheet. Content-independent by
+ * design — it never depends on what the transcript shows under it, so it
+ * cannot jump while scrolling:
+ * 1. in the right gutter, vertically centred on the input block, when the
+ *    gutter fits the button with margins;
+ * 2. otherwise directly above the composer card, flush with its right edge,
+ *    8px above it (the shelf's pills are left-aligned, so that corner is
+ *    the quietest spot next to the input window).
+ * Without a composer the stylesheet's fixed fallback applies. */
+function placeScrollButton(block: Box | null, card: Box | null): void {
+  const root = document.documentElement;
+  if (!root) return;
+  if (!block || !card) {
+    root.style.removeProperty("--cogmind-sb-top");
+    root.style.removeProperty("--cogmind-sb-right");
+    root.style.removeProperty("--cogmind-sb-bottom");
+    return;
+  }
+  const btn = document.querySelector(`[data-${COGMIND_IDS.scrollBtn}]`);
+  const br = btn ? rect(btn) : null;
+  if (br && br.width > 0 && br.height > 0) scrollBtnSize = { w: br.width, h: br.height };
+  const bw = scrollBtnSize?.w ?? SCROLL_BTN_FALLBACK;
+  const bh = scrollBtnSize?.h ?? SCROLL_BTN_FALLBACK;
+  const vw = viewportW();
+  const gutter = vw - (card.x + card.width);
+  let top: number;
+  let right: number;
+  if (gutter >= bw + JUMP_MARGIN * 2) {
+    right = gutter - bw - JUMP_MARGIN;
+    top = block.y + Math.max(0, (block.height - bh) / 2);
+  } else {
+    right = Math.max(JUMP_MARGIN, gutter);
+    top = card.y - bh - JUMP_MARGIN;
+  }
+  root.style.setProperty("--cogmind-sb-top", `${Math.round(top)}px`);
+  root.style.setProperty("--cogmind-sb-right", `${Math.round(right)}px`);
+  root.style.setProperty("--cogmind-sb-bottom", "auto");
+}
+
+/** Where the pad goes. Content-independent by design (see placeScrollButton):
+ * 1. the input block's left gutter, vertically centred on it, when the
+ *    gutter is wide enough for the pad with margins and the chat outline
+ *    rail does not live there (wide layouts);
+ * 2. otherwise directly above the block, left edge flush with it, 8px above
+ *    it — the default spot; clamped to the transcript horizontally;
+ * 3. without a composer: the transcript's bottom-left corner.
+ * The pad may float over plain text or a turn footer; it never moves on
+ * its own while the transcript scrolls. */
+function findJumpSpot(tr: Box, block: Box | null): { x: number; y: number } {
+  if (block) {
+    const gx = block.x - JUMP_W - JUMP_MARGIN;
+    const gy = block.y + Math.max(0, (block.height - JUMP_H) / 2);
+    const inGutter: Box = { x: gx, y: gy, width: JUMP_W, height: JUMP_H };
+    if (block.x - tr.x >= JUMP_W + JUMP_MARGIN * 2 && !outlineRailRects().some((rail) => overlaps(inGutter, rail))) {
+      return { x: gx, y: gy };
+    }
+    const x = Math.min(Math.max(block.x, tr.x + JUMP_MARGIN), tr.x + tr.width - JUMP_W - JUMP_MARGIN);
+    return { x, y: block.y - JUMP_H - JUMP_MARGIN };
+  }
+  return { x: tr.x + JUMP_MARGIN + 4, y: tr.y + tr.height - JUMP_H - 8 };
+}
+
 
 /** Jump to the previous (-1) or next (+1) user message relative to the
  * current scroll position. Re-aligns for a few frames afterwards: the app

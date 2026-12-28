@@ -83,12 +83,15 @@ test("jump widget css ships only when enabled", () => {
   assert.doesNotMatch(off, new RegExp(`#${COGMIND_IDS.jumpWidget}`));
 });
 
-test("scroll-to-bottom button: pinned bottom-right, accent, above content", () => {
+test("scroll-to-bottom button: fixed, anchored to the composer via custom properties with fixed fallbacks", () => {
   const c = css();
   assert.match(c, /position: fixed !important/);
   assert.match(c, /left: auto !important/);
-  assert.match(c, /right: 18px !important/);
-  assert.match(c, /bottom: 120px !important/);
+  // JS (placeScrollButton) sets the three properties; the fallbacks are the
+  // legacy fixed spot so the button is never unpositioned before the first scan.
+  assert.match(c, /top: var\(--cogmind-sb-top, auto\) !important/);
+  assert.match(c, /right: var\(--cogmind-sb-right, 18px\) !important/);
+  assert.match(c, /bottom: var\(--cogmind-sb-bottom, 120px\) !important/);
   assert.match(c, /transform: none !important/);
   assert.match(c, /background: #0f7a3d !important/);
   assert.match(c, /z-index: 40 !important/);
