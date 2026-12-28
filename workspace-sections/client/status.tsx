@@ -1,9 +1,132 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
-import type { PluginTheme } from "@getpaseo/plugin";
-import type { PluginAgentSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
+import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
-const token: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {
+export type Attention = "running" | "finished" | "problem" | "read";
+
+/** Running colour. The theme has no blue token (accent follows the theme hue), so this is fixed. */
+export const RUNNING_COLOR = "#4fa3ff";
+
+/** Map an agent to one of the four attention states. `requiresAttention` clears once the user opens the session. */
+export function attentionOf(agent: PluginAgentSnapshot): Attention {
+  if (agent.status === "running" || agent.status === "initializing") return "running";
+  if (agent.status === "error") return "problem";
+  if (!agent.requiresAttention) return "read";
+  return agent.attentionReason === "finished" ? "finished" : "problem";
+}
+
+function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, duration: number) {
+  const value = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = build(value);
+    animation.start();
+    return () => animation.stop();
+  }, [build, duration, value]);
+  return value;
+}
+
+/** Three concentric squares; exactly one is bright at a time, inner -> middle -> outer. */
+export function ChaseSquares({ color, size = 12 }: { color: string; size?: number }) {
+  const step = 1000 / 3;
+  const tick = useLoop(
+    (value) =>
+      Animated.loop(
+        Animated.timing(value, { toValue: 3, duration: 1000, easing: Easing.linear, useNativeDriver: false }),
+      ),
+    step,
+  );
+  const inset = size / 6;
+  const border = Math.max(1.25, size / 8);
+  const rings = [0, 1, 2].map((ring) => {
+    const opacity = tick.interpolate({
+      inputRange: [ring, ring + 1, ring + 2, ring + 3],
+      outputRange: [1, 0.15, 0.15, 0.15],
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    const pad = inset * (2 - ring);
+    return (
+      <Animated.View
+        key={ring}
+        style={{
+          position: "absolute",
+          top: pad,
+          left: pad,
+          right: pad,
+          bottom: pad,
+          borderWidth: border,
+          borderColor: color,
+          opacity,
+        }}
+      />
+    );
+  });
+  return (
+    <View style={{ width: size, height: size, marginRight: 7 }} accessibilityLabel="Running">
+      {rings}
+    </View>
+  );
+}
+
+/** Smooth pulse between fully bright and dim. */
+export function Pulse({ color, size = 7 }: { color: string; size?: number }) {
+  const opacity = useLoop(
+    (value) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(value, { toValue: 0.35, duration: 600, useNativeDriver: false }),
+          Animated.timing(value, { toValue: 1, duration: 600, useNativeDriver: false }),
+        ]),
+      ),
+    1200,
+  );
+  return (
+    <Animated.View
+      style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }}
+    />
+  );
+}
+
+/** Hard blink: on/off, no easing. Demands attention until the session is opened. */
+export function Blink({ color, size = 7 }: { color: string; size?: number }) {
+  const opacity = useLoop(
+    (value) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(value, { toValue: 0, duration: 220, easing: Easing.step0, useNativeDriver: false }),
+          Animated.timing(value, { toValue: 1, duration: 220, easing: Easing.step0, useNativeDriver: false }),
+        ]),
+      ),
+    440,
+  );
+  return (
+    <Animated.View
+      style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }}
+    />
+  );
+}
+
+export function Dot({ color, size = 7 }: { color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color }} />
+  );
+}
+
+/** Agent session marker: running / unread-finished / unread-problem / read. */
+export function AgentStatusDot({ agent, theme }: { agent: PluginAgentSnapshot; theme: PluginTheme }) {
+  switch (attentionOf(agent)) {
+    case "running":
+      return <ChaseSquares color={RUNNING_COLOR} size={12} />;
+    case "finished":
+      return <Pulse color={theme.colors.statusSuccess} size={7} />;
+    case "problem":
+      return <Blink color={theme.colors.statusDanger} size={7} />;
+    default:
+      return <Dot color={theme.colors.border} size={7} />;
+  }
+}
+
+const workspaceColor: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {
   running: "accent",
   waiting: "accent",
   needs_input: "statusWarning",
@@ -12,96 +135,7 @@ const token: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {
   done: "statusSuccess",
 };
 
-export function Spinner({ color, size = 11 }: { color: string; size?: number }) {
-  const rotate = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.timing(rotate, {
-        toValue: 1,
-        duration: 1000,
-        easing: Easing.linear,
-        useNativeDriver: false,
-      }),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [rotate]);
-  // A 270° arc: three sides painted, one transparent. A half-arc reads as a corner at this size.
-  const borderWidth = Math.max(1.5, size / 6);
-  return (
-    <Animated.View
-      accessibilityLabel="Running"
-      style={{
-        width: size,
-        height: size,
-        marginRight: 7,
-        borderRadius: size / 2,
-        borderWidth,
-        borderColor: color,
-        borderBottomColor: "transparent",
-        transform: [
-          { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
-        ],
-      }}
-    />
-  );
-}
-
-export function Pulse({ color, size = 7 }: { color: string; size?: number }) {
-  const opacity = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.3, duration: 500, useNativeDriver: false }),
-        Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: false }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [opacity]);
-  return (
-    <Animated.View
-      style={{
-        width: size,
-        height: size,
-        marginRight: 7,
-        borderRadius: size / 2,
-        backgroundColor: color,
-        opacity,
-      }}
-    />
-  );
-}
-
-export function Dot({ color, size = 7 }: { color: string; size?: number }) {
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        marginRight: 7,
-        borderRadius: size / 2,
-        backgroundColor: color,
-      }}
-    />
-  );
-}
-
-/** Status marker for a workspace: spinner while running, pulse on needs input, dot otherwise. */
+/** Fallback for a workspace with no agent snapshot: static dot by workspace indicator. */
 export function StatusDot({ indicator, theme }: { indicator: WorkspaceIndicator; theme: PluginTheme }) {
-  const color = theme.colors[token[indicator]];
-  if (indicator === "running" || indicator === "waiting") return <Spinner color={color} />;
-  if (indicator === "needs_input" || indicator === "attention") return <Pulse color={color} />;
-  return <Dot color={color} />;
-}
-
-/** Status marker for an agent session (agents have `status` + `requiresAttention`, no indicator). */
-export function AgentStatusDot({ agent, theme }: { agent: PluginAgentSnapshot; theme: PluginTheme }) {
-  if (agent.status === "running" || agent.status === "initializing") {
-    return <Spinner color={theme.colors.accent} size={9} />;
-  }
-  if (agent.requiresAttention) return <Pulse color={theme.colors.statusWarning} size={7} />;
-  if (agent.status === "error") return <Dot color={theme.colors.statusDanger} size={7} />;
-  if (agent.status === "idle") return <Dot color={theme.colors.statusSuccess} size={7} />;
-  return <Dot color={theme.colors.border} size={7} />;
+  return <Dot color={theme.colors[workspaceColor[indicator]]} size={7} />;
 }

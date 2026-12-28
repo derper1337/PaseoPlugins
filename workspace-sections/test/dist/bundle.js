@@ -20281,7 +20281,7 @@
       module.exports = function(input2) {
         var tokens = [];
         var value = input2;
-        var next, quote, prev, token2, escape, escapePos, whitespacePos, parenthesesOpenPos;
+        var next, quote, prev, token, escape, escapePos, whitespacePos, parenthesesOpenPos;
         var pos = 0;
         var code = value.charCodeAt(pos);
         var max = value.length;
@@ -20298,28 +20298,28 @@
               next += 1;
               code = value.charCodeAt(next);
             } while (code <= 32);
-            token2 = value.slice(pos, next);
+            token = value.slice(pos, next);
             prev = tokens[tokens.length - 1];
             if (code === closeParentheses && balanced) {
-              after = token2;
+              after = token;
             } else if (prev && prev.type === "div") {
-              prev.after = token2;
-              prev.sourceEndIndex += token2.length;
+              prev.after = token;
+              prev.sourceEndIndex += token.length;
             } else if (code === comma || code === colon || code === slash && value.charCodeAt(next + 1) !== star && (!parent || parent && parent.type === "function" && parent.value !== "calc")) {
-              before = token2;
+              before = token;
             } else {
               tokens.push({
                 type: "space",
                 sourceIndex: pos,
                 sourceEndIndex: next,
-                value: token2
+                value: token
               });
             }
             pos = next;
           } else if (code === singleQuote || code === doubleQuote) {
             next = pos;
             quote = code === singleQuote ? "'" : '"';
-            token2 = {
+            token = {
               type: "string",
               sourceIndex: pos,
               quote
@@ -20336,47 +20336,47 @@
               } else {
                 value += quote;
                 next = value.length - 1;
-                token2.unclosed = true;
+                token.unclosed = true;
               }
             } while (escape);
-            token2.value = value.slice(pos + 1, next);
-            token2.sourceEndIndex = token2.unclosed ? next : next + 1;
-            tokens.push(token2);
+            token.value = value.slice(pos + 1, next);
+            token.sourceEndIndex = token.unclosed ? next : next + 1;
+            tokens.push(token);
             pos = next + 1;
             code = value.charCodeAt(pos);
           } else if (code === slash && value.charCodeAt(pos + 1) === star) {
             next = value.indexOf("*/", pos);
-            token2 = {
+            token = {
               type: "comment",
               sourceIndex: pos,
               sourceEndIndex: next + 2
             };
             if (next === -1) {
-              token2.unclosed = true;
+              token.unclosed = true;
               next = value.length;
-              token2.sourceEndIndex = next;
+              token.sourceEndIndex = next;
             }
-            token2.value = value.slice(pos + 2, next);
-            tokens.push(token2);
+            token.value = value.slice(pos + 2, next);
+            tokens.push(token);
             pos = next + 2;
             code = value.charCodeAt(pos);
           } else if ((code === slash || code === star) && parent && parent.type === "function" && parent.value === "calc") {
-            token2 = value[pos];
+            token = value[pos];
             tokens.push({
               type: "word",
               sourceIndex: pos - before.length,
-              sourceEndIndex: pos + token2.length,
-              value: token2
+              sourceEndIndex: pos + token.length,
+              value: token
             });
             pos += 1;
             code = value.charCodeAt(pos);
           } else if (code === slash || code === comma || code === colon) {
-            token2 = value[pos];
+            token = value[pos];
             tokens.push({
               type: "div",
               sourceIndex: pos - before.length,
-              sourceEndIndex: pos + token2.length,
-              value: token2,
+              sourceEndIndex: pos + token.length,
+              value: token,
               before,
               after: ""
             });
@@ -20390,7 +20390,7 @@
               code = value.charCodeAt(next);
             } while (code <= 32);
             parenthesesOpenPos = pos;
-            token2 = {
+            token = {
               type: "function",
               sourceIndex: pos - name.length,
               value: name,
@@ -20411,7 +20411,7 @@
                 } else {
                   value += ")";
                   next = value.length - 1;
-                  token2.unclosed = true;
+                  token.unclosed = true;
                 }
               } while (escape);
               whitespacePos = next;
@@ -20421,7 +20421,7 @@
               } while (code <= 32);
               if (parenthesesOpenPos < whitespacePos) {
                 if (pos !== whitespacePos + 1) {
-                  token2.nodes = [
+                  token.nodes = [
                     {
                       type: "word",
                       sourceIndex: pos,
@@ -20430,36 +20430,36 @@
                     }
                   ];
                 } else {
-                  token2.nodes = [];
+                  token.nodes = [];
                 }
-                if (token2.unclosed && whitespacePos + 1 !== next) {
-                  token2.after = "";
-                  token2.nodes.push({
+                if (token.unclosed && whitespacePos + 1 !== next) {
+                  token.after = "";
+                  token.nodes.push({
                     type: "space",
                     sourceIndex: whitespacePos + 1,
                     sourceEndIndex: next,
                     value: value.slice(whitespacePos + 1, next)
                   });
                 } else {
-                  token2.after = value.slice(whitespacePos + 1, next);
-                  token2.sourceEndIndex = next;
+                  token.after = value.slice(whitespacePos + 1, next);
+                  token.sourceEndIndex = next;
                 }
               } else {
-                token2.after = "";
-                token2.nodes = [];
+                token.after = "";
+                token.nodes = [];
               }
               pos = next + 1;
-              token2.sourceEndIndex = token2.unclosed ? next : pos;
+              token.sourceEndIndex = token.unclosed ? next : pos;
               code = value.charCodeAt(pos);
-              tokens.push(token2);
+              tokens.push(token);
             } else {
               balanced += 1;
-              token2.after = "";
-              token2.sourceEndIndex = pos + 1;
-              tokens.push(token2);
-              stack.push(token2);
-              tokens = token2.nodes = [];
-              parent = token2;
+              token.after = "";
+              token.sourceEndIndex = pos + 1;
+              tokens.push(token);
+              stack.push(token);
+              tokens = token.nodes = [];
+              parent = token;
             }
             name = "";
           } else if (closeParentheses === code && balanced) {
@@ -20482,22 +20482,22 @@
               next += 1;
               code = value.charCodeAt(next);
             } while (next < max && !(code <= 32 || code === singleQuote || code === doubleQuote || code === comma || code === colon || code === slash || code === openParentheses || code === star && parent && parent.type === "function" && parent.value === "calc" || code === slash && parent.type === "function" && parent.value === "calc" || code === closeParentheses && balanced));
-            token2 = value.slice(pos, next);
+            token = value.slice(pos, next);
             if (openParentheses === code) {
-              name = token2;
-            } else if ((uLower === token2.charCodeAt(0) || uUpper === token2.charCodeAt(0)) && plus === token2.charCodeAt(1) && isUnicodeRange.test(token2.slice(2))) {
+              name = token;
+            } else if ((uLower === token.charCodeAt(0) || uUpper === token.charCodeAt(0)) && plus === token.charCodeAt(1) && isUnicodeRange.test(token.slice(2))) {
               tokens.push({
                 type: "unicode-range",
                 sourceIndex: pos,
                 sourceEndIndex: next,
-                value: token2
+                value: token
               });
             } else {
               tokens.push({
                 type: "word",
                 sourceIndex: pos,
                 sourceEndIndex: next,
-                value: token2
+                value: token
               });
             }
             pos = next;
@@ -35607,7 +35607,8 @@
       provider: "pi/zai-corp/glm-5.3-flash",
       title: null,
       status: index % 4 === 0 ? "running" : index % 4 === 1 ? "idle" : "closed",
-      requiresAttention: seed.indicator === "attention",
+      requiresAttention: index % 4 === 1 || index % 4 === 2,
+      attentionReason: index % 4 === 1 ? "finished" : index % 4 === 2 ? "error" : null,
       lastActivityAt: new Date(Date.now() - index * 6e4).toISOString(),
       backgroundWork: { count: 0 }
     })),
@@ -38852,9 +38853,9 @@ ${content.join("\n")}
       });
     };
   });
-  function isValidJWT(token2, algorithm = null) {
+  function isValidJWT(token, algorithm = null) {
     try {
-      const tokensParts = token2.split(".");
+      const tokensParts = token.split(".");
       if (tokensParts.length !== 3)
         return false;
       const [header] = tokensParts;
@@ -55440,7 +55441,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v19";
+  var BUILD = "v20";
   var SECTION_METADATA_KEY = "workspaceSection";
   var sectionSchema = external_exports.object({
     id: external_exports.string().min(1),
@@ -55739,7 +55740,109 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   // client/status.tsx
   var import_react32 = __toESM(require_react());
   var import_jsx_runtime22 = __toESM(require_jsx_runtime());
-  var token = {
+  var RUNNING_COLOR = "#4fa3ff";
+  function attentionOf(agent) {
+    if (agent.status === "running" || agent.status === "initializing") return "running";
+    if (agent.status === "error") return "problem";
+    if (!agent.requiresAttention) return "read";
+    return agent.attentionReason === "finished" ? "finished" : "problem";
+  }
+  function useLoop(build, duration3) {
+    const value = (0, import_react32.useRef)(new Animated_default2.Value(0)).current;
+    (0, import_react32.useEffect)(() => {
+      const animation = build(value);
+      animation.start();
+      return () => animation.stop();
+    }, [build, duration3, value]);
+    return value;
+  }
+  function ChaseSquares({ color, size = 12 }) {
+    const step = 1e3 / 3;
+    const tick = useLoop(
+      (value) => Animated_default2.loop(
+        Animated_default2.timing(value, { toValue: 3, duration: 1e3, easing: Easing_default.linear, useNativeDriver: false })
+      ),
+      step
+    );
+    const inset = size / 6;
+    const border = Math.max(1.25, size / 8);
+    const rings = [0, 1, 2].map((ring) => {
+      const opacity = tick.interpolate({
+        inputRange: [ring, ring + 1, ring + 2, ring + 3],
+        outputRange: [1, 0.15, 0.15, 0.15],
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp"
+      });
+      const pad = inset * (2 - ring);
+      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+        Animated_default2.View,
+        {
+          style: {
+            position: "absolute",
+            top: pad,
+            left: pad,
+            right: pad,
+            bottom: pad,
+            borderWidth: border,
+            borderColor: color,
+            opacity
+          }
+        },
+        ring
+      );
+    });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7 }, accessibilityLabel: "Running", children: rings });
+  }
+  function Pulse({ color, size = 7 }) {
+    const opacity = useLoop(
+      (value) => Animated_default2.loop(
+        Animated_default2.sequence([
+          Animated_default2.timing(value, { toValue: 0.35, duration: 600, useNativeDriver: false }),
+          Animated_default2.timing(value, { toValue: 1, duration: 600, useNativeDriver: false })
+        ])
+      ),
+      1200
+    );
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      Animated_default2.View,
+      {
+        style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }
+      }
+    );
+  }
+  function Blink({ color, size = 7 }) {
+    const opacity = useLoop(
+      (value) => Animated_default2.loop(
+        Animated_default2.sequence([
+          Animated_default2.timing(value, { toValue: 0, duration: 220, easing: Easing_default.step0, useNativeDriver: false }),
+          Animated_default2.timing(value, { toValue: 1, duration: 220, easing: Easing_default.step0, useNativeDriver: false })
+        ])
+      ),
+      440
+    );
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      Animated_default2.View,
+      {
+        style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }
+      }
+    );
+  }
+  function Dot({ color, size = 7 }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color } });
+  }
+  function AgentStatusDot({ agent, theme: theme2 }) {
+    switch (attentionOf(agent)) {
+      case "running":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseSquares, { color: RUNNING_COLOR, size: 12 });
+      case "finished":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: theme2.colors.statusSuccess, size: 7 });
+      case "problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blink, { color: theme2.colors.statusDanger, size: 7 });
+      default:
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors.border, size: 7 });
+    }
+  }
+  var workspaceColor = {
     running: "accent",
     waiting: "accent",
     needs_input: "statusWarning",
@@ -55747,94 +55850,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     failed: "statusDanger",
     done: "statusSuccess"
   };
-  function Spinner({ color, size = 11 }) {
-    const rotate = (0, import_react32.useRef)(new Animated_default2.Value(0)).current;
-    (0, import_react32.useEffect)(() => {
-      const animation = Animated_default2.loop(
-        Animated_default2.timing(rotate, {
-          toValue: 1,
-          duration: 1e3,
-          easing: Easing_default.linear,
-          useNativeDriver: false
-        })
-      );
-      animation.start();
-      return () => animation.stop();
-    }, [rotate]);
-    const borderWidth = Math.max(1.5, size / 6);
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      Animated_default2.View,
-      {
-        accessibilityLabel: "Running",
-        style: {
-          width: size,
-          height: size,
-          marginRight: 7,
-          borderRadius: size / 2,
-          borderWidth,
-          borderColor: color,
-          borderBottomColor: "transparent",
-          transform: [
-            { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }
-          ]
-        }
-      }
-    );
-  }
-  function Pulse({ color, size = 7 }) {
-    const opacity = (0, import_react32.useRef)(new Animated_default2.Value(1)).current;
-    (0, import_react32.useEffect)(() => {
-      const animation = Animated_default2.loop(
-        Animated_default2.sequence([
-          Animated_default2.timing(opacity, { toValue: 0.3, duration: 500, useNativeDriver: false }),
-          Animated_default2.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: false })
-        ])
-      );
-      animation.start();
-      return () => animation.stop();
-    }, [opacity]);
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      Animated_default2.View,
-      {
-        style: {
-          width: size,
-          height: size,
-          marginRight: 7,
-          borderRadius: size / 2,
-          backgroundColor: color,
-          opacity
-        }
-      }
-    );
-  }
-  function Dot({ color, size = 7 }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      View,
-      {
-        style: {
-          width: size,
-          height: size,
-          marginRight: 7,
-          borderRadius: size / 2,
-          backgroundColor: color
-        }
-      }
-    );
-  }
   function StatusDot({ indicator, theme: theme2 }) {
-    const color = theme2.colors[token[indicator]];
-    if (indicator === "running" || indicator === "waiting") return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Spinner, { color });
-    if (indicator === "needs_input" || indicator === "attention") return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color });
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color });
-  }
-  function AgentStatusDot({ agent, theme: theme2 }) {
-    if (agent.status === "running" || agent.status === "initializing") {
-      return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Spinner, { color: theme2.colors.accent, size: 9 });
-    }
-    if (agent.requiresAttention) return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: theme2.colors.statusWarning, size: 7 });
-    if (agent.status === "error") return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors.statusDanger, size: 7 });
-    if (agent.status === "idle") return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors.statusSuccess, size: 7 });
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors.border, size: 7 });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors[workspaceColor[indicator]], size: 7 });
   }
 
   // client/rows.tsx

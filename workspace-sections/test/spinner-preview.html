@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Превью: концентрические квадраты</title>
+    <style>
+      :root { --bg: #0d110d; --panel: #131a14; --line: #243026; --text: #d8e8da; --muted: #7f947f; --green: #4fe07a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; padding: 28px 32px; }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      .sub { color: var(--muted); margin: 0 0 24px; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+      .card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 18px; }
+      .card h2 { font-size: 15px; margin: 0 0 6px; }
+      .card p { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+      .demo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #0a0e0a; margin-bottom: 14px; }
+      .demo.selected { background: #16301f; outline: 1px solid #2f6a43; }
+      .demo .label { font-size: 13px; }
+      .demo .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 7px; flex: none; }
+      .demo .dot.done { background: var(--green); }
+      .demo .dot.idle { background: #3a4a3a; }
+      .big { display: flex; justify-content: center; padding: 22px 0 8px; }
+      .sizes { display: flex; justify-content: center; align-items: center; gap: 28px; color: var(--muted); font-size: 11px; margin-top: 6px; }
+      .sizes > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      .verdict { margin-top: 18px; padding: 14px 16px; border: 1px solid #2f6a43; background: #122a1a; border-radius: 10px; }
+
+      /* ---- The indicator: three concentric squares, each a 1.5px border box ---- */
+      .sq { position: relative; flex: none; }
+      .sq i {
+        position: absolute; display: block; box-sizing: border-box;
+        border: 1.5px solid var(--green);
+        animation: sq 1.2s linear infinite;
+        /* Start invisible; each ring lights up in turn, inner -> outer */
+        opacity: 0.12;
+      }
+      .sq i:nth-child(1) { animation-delay: 0s; }      /* inner  */
+      .sq i:nth-child(2) { animation-delay: 0.2s; }    /* middle */
+      .sq i:nth-child(3) { animation-delay: 0.4s; }    /* outer  */
+      @keyframes sq {
+        0%   { opacity: 0.12; }
+        10%  { opacity: 1; }     /* snap on */
+        55%  { opacity: 1; }     /* hold while the next one catches up */
+        100% { opacity: 0.12; }  /* fade out */
+      }
+      /* Geometry per size: innermost is ~1/3 of the box */
+      .sq.s12 { width: 12px; height: 12px; }
+      .sq.s12 i:nth-child(1) { inset: 3.5px; }
+      .sq.s12 i:nth-child(2) { inset: 1.75px; }
+      .sq.s12 i:nth-child(3) { inset: 0; }
+      .sq.s16 { width: 16px; height: 16px; }
+      .sq.s16 i:nth-child(1) { inset: 5px; }
+      .sq.s16 i:nth-child(2) { inset: 2.5px; }
+      .sq.s16 i:nth-child(3) { inset: 0; }
+      .sq.s32 { width: 32px; height: 32px; }
+      .sq.s32 i:nth-child(1) { inset: 10px; }
+      .sq.s32 i:nth-child(2) { inset: 5px; }
+      .sq.s32 i:nth-child(3) { inset: 0; }
+      .sq.s64 { width: 64px; height: 64px; }
+      .sq.s64 i:nth-child(1) { inset: 21px; }
+      .sq.s64 i:nth-child(2) { inset: 10.5px; }
+      .sq.s64 i:nth-child(3) { inset: 0; }
+      .sq.s64 i { border-width: 2px; }
+
+      /* Variant B: wave (all three pulse together with a travelling gap) */
+      .wave .sq i { animation: sqwave 1.2s linear infinite; }
+      .wave .sq i:nth-child(1) { animation-delay: 0s; }
+      .wave .sq i:nth-child(2) { animation-delay: 0.15s; }
+      .wave .sq i:nth-child(3) { animation-delay: 0.3s; }
+      @keyframes sqwave {
+        0% { opacity: 0.12; transform: scale(0.9); }
+        25% { opacity: 1; transform: scale(1); }
+        60% { opacity: 1; transform: scale(1); }
+        100% { opacity: 0.12; transform: scale(1.04); }
+      }
+      /* Variant C: chase (exactly one ring bright at a time) */
+      .chase .sq i { animation: sqchase 0.9s steps(1) infinite; }
+      .chase .sq i:nth-child(1) { animation-delay: 0s; }
+      .chase .sq i:nth-child(2) { animation-delay: 0.3s; }
+      .chase .sq i:nth-child(3) { animation-delay: 0.6s; }
+      @keyframes sqchase {
+        0% { opacity: 1; }
+        33.3% { opacity: 0.12; }
+        100% { opacity: 0.12; }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Превью: индикатор загрузки — концентрические квадраты</h1>
+    <p class="sub">Три варианта. Во всех внутренний квадрат загорается первым, затем средний, затем внешний, и по кругу. Ничего не вращается.</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>A — Пульс</h2>
+        <p>Каждый квадрат вспыхивает и держится, пока загорается следующий. Все трое горят вместе, потом гаснут вместе.</p>
+        <div class="demo selected"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Add collapsible workspace sidebar</span></div>
+        <div class="demo"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Break down request tokens</span></div>
+        <div class="demo"><span class="dot idle"></span><span class="label">fs-tree-sidebar</span></div>
+        <div class="big"><span class="sq s64"><i></i><i></i><i></i></span></div>
+        <div class="sizes">
+          <div><span class="sq s32"><i></i><i></i><i></i></span>32</div>
+          <div><span class="sq s16"><i></i><i></i><i></i></span>16</div>
+          <div><span class="sq s12"><i></i><i></i><i></i></span>12</div>
+        </div>
+      </div>
+
+      <div class="card wave">
+        <h2>B — Волна</h2>
+        <p>Как A, но с лёгким расширением: волна идёт от центра наружу, квадраты чуть «дышат».</p>
+        <div class="demo selected"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Add collapsible workspace sidebar</span></div>
+        <div class="demo"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Break down request tokens</span></div>
+        <div class="demo"><span class="dot idle"></span><span class="label">fs-tree-sidebar</span></div>
+        <div class="big"><span class="sq s64"><i></i><i></i><i></i></span></div>
+        <div class="sizes">
+          <div><span class="sq s32"><i></i><i></i><i></i></span>32</div>
+          <div><span class="sq s16"><i></i><i></i><i></i></span>16</div>
+          <div><span class="sq s12"><i></i><i></i><i></i></span>12</div>
+        </div>
+      </div>
+
+      <div class="card chase">
+        <h2>C — Бегущий</h2>
+        <p>Горит ровно один квадрат в каждый момент: внутренний → средний → внешний. Стробоскоп, без плавных переходов.</p>
+        <div class="demo selected"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Add collapsible workspace sidebar</span></div>
+        <div class="demo"><span class="sq s12"><i></i><i></i><i></i></span><span class="label">Break down request tokens</span></div>
+        <div class="demo"><span class="dot idle"></span><span class="label">fs-tree-sidebar</span></div>
+        <div class="big"><span class="sq s64"><i></i><i></i><i></i></span></div>
+        <div class="sizes">
+          <div><span class="sq s32"><i></i><i></i><i></i></span>32</div>
+          <div><span class="sq s16"><i></i><i></i><i></i></span>16</div>
+          <div><span class="sq s12"><i></i><i></i><i></i></span>12</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      В плагине это три вложенных <code>View</code> с рамкой <code>borderWidth: 1.5</code> и анимацией прозрачности через React Native
+      <code>Animated</code> — та же механика, что и сейчас у спиннера, поэтому работает на всех платформах. Размер в строке — 12px,
+      цвет — <code>accent</code> темы.
+    </div>
+  </body>
+</html>
