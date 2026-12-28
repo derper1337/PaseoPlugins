@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Paseo × Switchboard — макет сессии</title>
+<style>
+  :root {
+    --bg: #0b0b0b; --side: #101010; --surface: #171717; --surface2: #1e1e1e;
+    --line: rgba(255,255,255,.07); --fg: #ececec; --muted: #9a9a9a; --dim: #6e6e6e;
+    --green: #1e9e55; --green2: #27c26a; --red: #e5484d; --blue: #58a6ff; --amber: #d29922;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); overflow:hidden; font-size:14px; }
+  .app { display:flex; height:100vh; }
+
+  /* ===== sidebar (как в реальном приложении) ===== */
+  .side { width:300px; min-width:300px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  .side-top { display:flex; align-items:center; padding:14px 14px 6px; gap:6px; }
+  .icon-btn { width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; color:var(--muted); cursor:pointer; }
+  .icon-btn:hover { background:var(--surface); color:var(--fg); }
+  .side-top .sp { flex:1 }
+  .side-label { padding:16px 18px 6px; color:var(--dim); font-size:13px; }
+  .proj { display:flex; align-items:center; gap:9px; padding:8px 12px; margin:0 8px; border-radius:10px; cursor:default; }
+  .proj:hover { background:var(--surface); }
+  .proj .av { width:22px; height:22px; border-radius:6px; background:#2f6f4f; color:#dff5e7; font-size:11px; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .proj .nm { font-weight:600; }
+  .proj .caret { margin-left:auto; color:var(--dim); font-size:11px; }
+  .sess { display:flex; align-items:center; gap:9px; padding:9px 12px 9px 20px; margin:0 8px; border-radius:10px; color:#c9c9c9; font-size:13.5px; cursor:default; }
+  .sess:hover { background:var(--surface); }
+  .sess .bullet { width:6px; height:6px; border-radius:50%; background:var(--dim); flex:none; }
+  .sess.run .bullet { background:var(--green2); box-shadow:0 0 6px var(--green2); }
+  .sess .tm { margin-left:auto; color:var(--dim); font-size:11.5px; }
+  .sess.active { background:var(--surface2); color:var(--fg); font-weight:600; }
+  .side-foot { margin-top:auto; display:flex; align-items:center; padding:12px 14px; gap:4px; border-top:1px solid var(--line); }
+  .side-foot .sp { flex:1 }
+
+  /* ===== session ===== */
+  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .hdr { height:58px; display:flex; align-items:center; gap:10px; padding:0 16px; border-bottom:1px solid var(--line); }
+  .hdr .ttl { font-size:16.5px; }
+  .hdr .pj { color:var(--muted); font-size:15px; }
+  .hdr .dots { color:var(--muted); padding:6px 8px; border-radius:8px; cursor:pointer; }
+  .hdr .dots:hover { background:var(--surface); }
+  .hdr .sp { flex:1 }
+
+  /* ===== СВИТЧБОРД-ЧИП (то, что добавляет плагин) ===== */
+  .sb-wrap { position:relative; }
+  .sb-chip {
+    display:flex; align-items:center; gap:8px; height:34px; padding:0 12px; border-radius:10px;
+    border:1px solid var(--line); background:var(--surface); cursor:pointer; color:#cfcfcf;
+    font-size:12.5px; user-select:none; transition: border-color .12s, background .12s;
+  }
+  .sb-chip:hover { background:var(--surface2); border-color:rgba(255,255,255,.14); }
+  .sb-chip .ic { font-size:14px; }
+  .sb-chip b { color:var(--fg); font-weight:600; }
+  .sb-chip .sep { width:1px; height:14px; background:var(--line); }
+  .sb-chip .mcp { display:flex; align-items:center; gap:5px; }
+  .dot { width:7px; height:7px; border-radius:50%; }
+  .dot.g { background:var(--green2); box-shadow:0 0 5px #27c26a77; }
+  .dot.o { background:var(--dim); }
+
+  /* tooltip при наведении */
+  .sb-tip {
+    position:absolute; top:44px; right:0; width:290px; background:var(--surface2);
+    border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:12px 14px; z-index:40;
+    box-shadow:0 12px 40px rgba(0,0,0,.55); display:none; font-size:12.5px;
+  }
+  .sb-tip .t { font-weight:600; margin-bottom:8px; font-size:12px; color:var(--muted); letter-spacing:.3px; }
+  .sb-tip .kv { display:flex; justify-content:space-between; padding:4px 0; color:#cfcfcf; }
+  .sb-tip .kv span:last-child { color:var(--muted); }
+  .sb-tip .hint { color:var(--dim); margin-top:8px; font-size:11.5px; }
+
+  /* поповер с тумблерами */
+  .sb-pop {
+    position:absolute; top:44px; right:0; width:400px; background:var(--surface2);
+    border:1px solid rgba(255,255,255,.1); border-radius:16px; z-index:50; display:none;
+    box-shadow:0 20px 60px rgba(0,0,0,.6); overflow:hidden;
+  }
+  .sb-pop .ph { padding:13px 16px 9px; display:flex; align-items:center; }
+  .sb-pop .ph .t { font-weight:700; font-size:13.5px; }
+  .sb-pop .ph .live { margin-left:8px; font-size:11px; color:var(--green2); display:flex; align-items:center; gap:5px; }
+  .sb-pop .sec { padding:4px 8px 8px; }
+  .sb-pop .sec .st { font-size:11px; color:var(--dim); letter-spacing:.4px; padding:6px 8px 2px; text-transform:uppercase; }
+  .srow { display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:10px; }
+  .srow:hover { background:rgba(255,255,255,.04); }
+  .srow .nm { font-size:13px; }
+  .srow .nm .n { color:var(--dim); font-size:11.5px; margin-left:6px; }
+  .srow .meta { margin-left:auto; display:flex; align-items:center; gap:9px; }
+  .srow .save { font-size:11px; color:#7ee2a8; background:#12271b; border:1px solid #1d4430; padding:2px 7px; border-radius:20px; }
+  .sw { width:36px; height:20px; border-radius:20px; background:#333; border:1px solid rgba(255,255,255,.08); position:relative; cursor:pointer; flex:none; transition:background .12s; }
+  .sw::after { content:""; position:absolute; width:14px; height:14px; border-radius:50%; background:#dcdcdc; top:2px; left:2px; transition:left .12s; }
+  .sw.on { background:var(--green); border-color:#2fbe6b; }
+  .sw.on::after { left:18px; }
+  .sw.lk { opacity:.35; cursor:not-allowed; }
+  .srow.dim .nm { opacity:.45; }
+  .sb-pop .pf { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); background:rgba(255,255,255,.02); }
+  .btn { border:none; border-radius:9px; padding:7px 12px; font-size:12.5px; cursor:pointer; font-weight:600; color:#fff; background:#2f6f4f; }
+  .btn.ghost { background:rgba(255,255,255,.06); color:var(--fg); border:1px solid var(--line); }
+  .btn.lnk { background:transparent; color:var(--muted); font-weight:500; margin-left:auto; }
+  .btn.lnk:hover { color:var(--fg); }
+
+  /* вкладка агента */
+  .tabsbar { height:46px; display:flex; align-items:center; padding:0 12px; gap:8px; border-bottom:1px solid var(--line); }
+  .atab { display:flex; align-items:center; gap:8px; height:34px; padding:0 14px; border-radius:10px; background:var(--surface2); font-size:13px; color:#d6d6d6; }
+  .atab .pi { width:16px; height:16px; border-radius:4px; background:#2f6f4f; }
+  .atab .plus { color:var(--muted); }
+  .tabsbar .r { margin-left:auto; color:var(--muted); }
+
+  /* чат */
+  .chat { flex:1; overflow:auto; padding:22px 26px; display:flex; flex-direction:column; gap:16px; }
+  .think { color:var(--muted); display:flex; align-items:center; gap:9px; font-size:14px; }
+  .msg { font-size:15px; line-height:1.55; color:#e4e4e4; max-width:72ch; }
+  .tool { color:#bdbdbd; display:flex; align-items:center; gap:9px; font-size:14px; }
+  .dur { color:var(--dim); display:flex; align-items:center; gap:10px; font-size:13px; margin-top:4px; }
+
+  /* композер */
+  .composer { margin:10px 18px 16px; border:1px solid rgba(255,255,255,.09); border-radius:18px; background:var(--surface); padding:14px 16px 12px; }
+  .composer .ph2 { color:#7d7d7d; font-size:14.5px; margin-bottom:14px; }
+  .composer .bar { display:flex; align-items:center; gap:12px; color:#cfcfcf; }
+  .composer .model { display:flex; align-items:center; gap:6px; }
+  .composer .model .pi { width:15px; height:15px; border-radius:4px; background:#2f6f4f; }
+  .composer .sp { flex:1 }
+  .stop { width:34px; height:34px; border-radius:10px; background:var(--red); display:flex; align-items:center; justify-content:center; }
+  .stop::after { content:""; width:12px; height:12px; background:#fff; border-radius:2px; }
+  .mic { color:#cfcfcf; }
+
+  /* ===== модалка ===== */
+  .backdrop { position:fixed; inset:0; background:rgba(0,0,0,.62); z-index:100; display:none; align-items:center; justify-content:center; }
+  .modal { width:660px; max-height:78vh; background:#161616; border:1px solid rgba(255,255,255,.1); border-radius:18px; box-shadow:0 30px 90px rgba(0,0,0,.7); display:flex; flex-direction:column; overflow:hidden; }
+  .modal .mh { padding:18px 20px 12px; display:flex; align-items:center; gap:10px; }
+  .modal .mh .t { font-size:16px; font-weight:700; }
+  .modal .mh .x { margin-left:auto; color:var(--muted); cursor:pointer; font-size:18px; padding:4px 8px; border-radius:8px; }
+  .modal .mh .x:hover { background:var(--surface2); }
+  .modal .cnt { padding:0 20px 12px; color:var(--muted); font-size:12.5px; display:flex; gap:14px; align-items:baseline; }
+  .modal .cnt b { color:var(--fg); font-size:15px; }
+  .modal .cnt .sv { color:#7ee2a8; }
+  .modal .q { margin:0 20px 10px; background:#0f0f0f; border:1px solid var(--line); color:var(--fg); border-radius:10px; padding:9px 12px; font-size:13px; outline:none; width:calc(100% - 40px); }
+  .modal .list { overflow:auto; padding:0 12px 12px; }
+  .mrow { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; }
+  .mrow:hover { background:rgba(255,255,255,.04); }
+  .mrow .nm { font-family:ui-monospace, monospace; font-size:12.5px; }
+  .mrow .ds { color:var(--dim); font-size:12px; }
+  .mrow .tk { margin-left:auto; color:var(--muted); font-size:11.5px; background:#0f0f0f; border:1px solid var(--line); padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  .modal .mf { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; background:rgba(255,255,255,.02); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="side">
+    <div class="side-top">
+      <div class="icon-btn">▤</div><div class="sp"></div>
+      <div class="icon-btn">⌕</div><div class="icon-btn">＋</div>
+    </div>
+    <div class="side-label">Рабочие пространства</div>
+    <div class="proj"><div class="av">A</div><div class="nm">admin</div><div class="caret">▾</div></div>
+    <div class="sess run"><div class="bullet"></div>Структура запроса<span class="tm">now</span></div>
+    <div class="sess"><div class="bullet"></div>Handle greeting request<span class="tm">4h</span></div>
+    <div class="sess"><div class="bullet"></div>Break down request tokens…<span class="tm">6h</span></div>
+    <div class="sess"><div class="bullet"></div>Review pi + paseo harness…<span class="tm">20h</span></div>
+    <div class="sess"><div class="bullet"></div>Plan pi + paseo workspace…<span class="tm">20h</span></div>
+    <div class="sess"><div class="bullet"></div>Design agent process for pi…<span class="tm">1d</span></div>
+    <div class="sess"><div class="bullet"></div>Разбираюсь с пасей…<span class="tm">1d</span></div>
+    <div class="sess" style="color:var(--dim)">Показать ещё 2</div>
+    <div class="proj" style="margin-top:10px"><div class="av" style="background:#5a3b5d">A</div><div class="nm">agent-loop-tryOut</div><div class="caret">▾</div></div>
+    <div class="sess"><div class="bullet"></div>Create simple Node.js file…<span class="tm">7h</span></div>
+    <div class="proj" style="margin-top:10px"><div class="av" style="background:#3b5a80">A</div><div class="nm">agent-workstation</div><div class="caret">▾</div></div>
+    <div class="sess"><div class="bullet"></div>Compare pi-config skills…<span class="tm">33m</span></div>
+    <div class="side-foot">
+      <div class="icon-btn">⎋</div><div class="icon-btn">▣</div><div class="icon-btn">⏱</div><div class="icon-btn">▤</div>
+      <div class="sp"></div><div class="icon-btn">?</div><div class="icon-btn">⚙</div>
+    </div>
+  </div>
+
+  <!-- SESSION -->
+  <div class="main">
+    <div class="hdr">
+      <span class="ttl">Структура запроса</span>
+      <span class="pj">admin</span>
+      <span class="dots">⋯</span>
+      <span class="sp"></span>
+
+      <!-- ЧИП СВИТЧБОРДА (правый верхний угол сессии) -->
+      <div class="sb-wrap" id="sbw">
+        <div class="sb-chip" id="chip">
+          <span class="ic">🎛️</span><b id="chip-tools">69</b><span style="color:var(--dim)">инстр.</span>
+          <span class="sep"></span>
+          <span class="mcp"><span class="dot g"></span><b id="chip-mcp">2</b><span style="color:var(--dim)">MCP</span></span>
+        </div>
+        <div class="sb-tip" id="tip">
+          <div class="t">SWITCHBOARD</div>
+          <div class="kv"><span>Инструменты paseo</span><span id="tip-t">69 / 69</span></div>
+          <div class="kv"><span>MCP-серверы</span><span>2 из 3 · github, filesystem</span></div>
+          <div class="kv"><span>Промпт нового агента</span><span id="tip-tok">≈15 524 tok</span></div>
+          <div class="hint">наведение — превью · клик — управление</div>
+        </div>
+        <div class="sb-pop" id="pop">
+          <div class="ph"><span class="t">🎛️ Switchboard</span><span class="live"><span class="dot g"></span>live</span></div>
+          <div class="sec">
+            <div class="st">Группы демона</div>
+            <div class="srow"><span class="nm">Orchestration <span class="n">33</span></span><span class="meta"><span class="save">−6 150</span><div class="sw on" data-g="o"></div></span></div>
+            <div class="srow"><span class="nm">Schedules <span class="n">11</span></span><span class="meta"><span class="save">−1 436</span><div class="sw on" data-g="s"></div></span></div>
+            <div class="srow"><span class="nm">Change requests <span class="n">2</span></span><span class="meta"><span class="save">−237</span><div class="sw on" data-g="c"></div></span></div>
+            <div class="srow"><span class="nm">Browser <span class="n">23</span></span><span class="meta"><span class="save">−4 613</span><div class="sw on" data-g="b"></div></span></div>
+          </div>
+          <div class="sec">
+            <div class="st">MCP-серверы</div>
+            <div class="srow"><span class="nm"><span class="dot g" style="margin-right:6px"></span>github</span><span class="meta"><span style="color:var(--dim);font-size:11.5px">12 tools</span><div class="sw on"></div></span></div>
+            <div class="srow"><span class="nm"><span class="dot g" style="margin-right:6px"></span>filesystem</span><span class="meta"><span style="color:var(--dim);font-size:11.5px">11 tools</span><div class="sw on"></div></span></div>
+            <div class="srow dim"><span class="nm"><span class="dot o" style="margin-right:6px"></span>playwright</span><span class="meta"><span style="color:var(--dim);font-size:11.5px">off</span><div class="sw"></div></span></div>
+          </div>
+          <div class="pf">
+            <button class="btn">Reload агентов</button>
+            <button class="btn ghost" onclick="openModal()">Полный список…</button>
+            <button class="btn lnk" onclick="hidePop()">Закрыть</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="icon-btn" style="margin-left:6px">▥</div>
+    </div>
+
+    <div class="tabsbar">
+      <div class="atab"><div class="pi"></div>Привет, задай мн…</div>
+      <div class="icon-btn">＋</div>
+      <span class="r">⋯</span>
+    </div>
+
+    <div class="chat">
+      <div class="think">🧠 <span style="border-bottom:1px dotted var(--dim)">Thinking</span></div>
+      <div class="msg">Веб-UI открылся — и вижу реальный дизайн. Воспроизвожу ваш экран со свитчбордом в углу сессии: чип, поповер по наведению/клику и модалка полного списка.</div>
+      <div class="tool">🔧 Snapshotted page, clicked element ×2, и took screenshot</div>
+      <div class="dur">⋮ ╰ 2m 3s</div>
+    </div>
+
+    <div class="composer">
+      <div class="ph2">Напишите агенту сообщение, отметьте @files или используйте /commands и /skills.</div>
+      <div class="bar">
+        <span>＋</span>
+        <span class="model"><span class="pi"></span> GLM 5.3 Flash <span style="color:var(--dim)">⌄</span></span>
+        <span>🧠 High <span style="color:var(--dim)">⌄</span></span>
+        <span class="sp"></span>
+        <span class="mic">🎙</span>
+        <div class="stop"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: полный список -->
+<div class="backdrop" id="bd">
+  <div class="modal">
+    <div class="mh"><span class="t">🎛️ Switchboard — инструменты и MCP</span><span class="x" onclick="closeModal()">✕</span></div>
+    <div class="cnt">Промпт нового агента: <b id="md-after">15 524 tok</b> <span class="sv" id="md-delta">−0 tok</span> <span style="color:var(--dim)">кэш перестроится 1 раз</span></div>
+    <input class="q" id="q" placeholder="Поиск инструмента…">
+    <div class="list" id="list"></div>
+    <div class="mf">
+      <button class="btn">Reload агентов</button>
+      <button class="btn ghost" onclick="closeModal()">Готово</button>
+      <span style="margin-left:auto;color:var(--dim);font-size:11.5px;align-self:center">per-tool → paseoTools.disabledTools · pi</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const FIXED = 3088, BASE = 15524;
+const groups = { o: {n:"Orchestration", tok:6150, on:true}, s: {n:"Schedules", tok:1436, on:true}, c: {n:"Change requests", tok:237, on:true}, b: {n:"Browser", tok:4613, on:true} };
+const T = (name,g,tok,ds)=>({name,g,tok,ds,on:true});
+const tools = [
+  T("create_agent","o",707,"создать агента: провайдер, воркспейс, first prompt"),
+  T("create_workspace","o",555,"воркспейс из чекаута/worktree"),
+  T("update_schedule","s",416,"правка cron-расписания"),
+  T("list_agents","o",386,"список агентов с фильтрами"),
+  T("send_agent_prompt","o",382,"сообщение агенту: steer/queue/interrupt"),
+  T("update_workspace","o",301,"заголовок и метаданные"),
+  T("update_agent","o",278,"имя, лейблы, модель/режим"),
+  T("list_workspaces","o",277,"активные воркспейсы"),
+  T("create_schedule","s",277,"cron-расписание запуска агентов"),
+  T("respond_to_permission","o",271,"одобрить/отклонить разрешения"),
+  T("browser_click","b",265,"клик по элементу"),
+  T("inspect_provider","o",252,"возможности провайдера"),
+  T("browser_upload","b",246,"залить файлы в file input"),
+  T("browser_drag","b",239,"drag&drop элементов"),
+  T("browser_scroll","b",239,"скролл вкладки"),
+  T("browser_keypress","b",234,"нажатие клавиш"),
+  T("browser_evaluate","b",233,"выполнить JS на странице"),
+  T("browser_wait","b",230,"ждать текст/URL"),
+  T("browser_type","b",226,"ввод текста"),
+  T("browser_select","b",226,"выбор в select"),
+  T("browser_resize","b",224,"размер viewport"),
+  T("browser_fill","b",224,"заполнить input"),
+  T("browser_hover","b",212,"наведение"),
+  T("browser_navigate","b",204,"переход по URL"),
+  T("browser_logs","b",204,"консоль + network"),
+  T("browser_screenshot","b",200,"PNG-скриншот"),
+  T("browser_snapshot","b",194,"model-readable снапшот"),
+  T("browser_close_tab","b",186,"закрыть вкладку"),
+  T("send_terminal_keys","o",185,"текст/спец-клавиши в терминал"),
+  T("subscribe_agent","o",175,"подписка на завершение агента"),
+  T("browser_back","b",171,"назад"),
+  T("browser_forward","b",171,"вперёд"),
+  T("browser_reload","b",168,"перезагрузить вкладку"),
+  T("create_heartbeat","s",167,"cron-пульс себе"),
+  T("get_agent_activity","o",158,"таймлайн агента"),
+  T("inspect_workspace","o",154,"полный дамп воркспейса"),
+  T("unsubscribe_agent","o",149,"снять подписку"),
+  T("browser_new_tab","b",145,"новая фоновая вкладка"),
+  T("get_agent_status","o",142,"снапшот агента"),
+  T("archive_workspace","o",132,"архивация воркспейса"),
+  T("rename_workspace","o",132,"переименование"),
+  T("set_agent_mode","o",126,"режим сессии агента"),
+  T("start_workspace_script","o",123,"запустить скрипт paseo.json"),
+  T("stop_workspace_script","o",119,"остановить скрипт"),
+  T("capture_terminal","o",116,"снять вывод терминала"),
+  T("archive_agent","o",113,"soft-delete агента"),
+  T("cancel_agent","o",107,"прервать запуск"),
+  T("list_terminals","o",105,"список терминалов"),
+  T("list_workspace_scripts","o",101,"скрипты воркспейса"),
+  T("kill_agent","o",97,"убить сессию навсегда"),
+  T("create_terminal","o",97,"новый терминал"),
+  T("run_schedule_once","s",81,"внеплановый запуск"),
+  T("delete_heartbeat","s",78,"удалить пульс"),
+  T("schedule_logs","s",76,"логи расписания"),
+  T("kill_terminal","o",72,"убить терминал"),
+  T("inspect_schedule","s",72,"расписание + история"),
+  T("list_models","o",71,"модели провайдера"),
+  T("list_agent_subscriptions","o",70,"мои подписки"),
+  T("pause_schedule","s",69,"пауза расписания"),
+  T("resume_schedule","s",69,"продолжить расписание"),
+  T("delete_schedule","s",69,"удалить расписание"),
+  T("list_pending_permissions","o",69,"ожидающие разрешения"),
+  T("list_providers","o",66,"провайдеры демона"),
+  T("list_hosts","o",65,"хосты fleet"),
+  T("list_schedules","s",62,"все расписания"),
+  T("subscribe_change_request","c",162,"следить за PR/MR"),
+  T("unsubscribe_change_request","c",75,"перестать следить за PR"),
+  T("browser_list_hosts","b",86,"браузерные хосты"),
+  T("browser_list_tabs","b",85,"открытые табы"),
+];
+const fmt = n => n.toLocaleString("ru-RU");
+const $ = s => document.querySelector(s);
+const on = g => groups[g].on;
+
+function recalc() {
+  const active = tools.filter(t => on(t.g) && t.on).length;
+  const after = FIXED + Object.values(groups).filter(g=>g.on).reduce((s,g)=>s+g.tok,0)
+    - tools.filter(t => on(t.g) && !t.on).reduce((s,t)=>s+t.tok,0);
+  const d = BASE - after;
+  $("#chip-tools").textContent = active;
+  $("#tip-t").textContent = `${active} / ${tools.length}`;
+  $("#tip-tok").textContent = `≈${fmt(after)} tok`;
+  $("#md-after").textContent = `${fmt(after)} tok`;
+  $("#md-delta").textContent = d > 0 ? `−${fmt(d)} tok` : "−0 tok";
+}
+function renderList() {
+  const q = $("#q").value.toLowerCase();
+  $("#list").innerHTML = tools.filter(t=>!q||t.name.includes(q)||t.ds.includes(q)).map(t => {
+    const a = on(t.g) && t.on;
+    return `<div class="mrow" style="${a?"":"opacity:.45"}">
+      <div class="sw ${a?"on":""} ${on(t.g)?"":"lk"}" data-t="${t.name}"></div>
+      <div><div class="nm">${t.name}</div><div class="ds">${t.ds}</div></div>
+      <div class="tk">${t.tok} tok</div></div>`;
+  }).join("");
+  $("#list").querySelectorAll(".sw").forEach(sw => sw.onclick = () => {
+    const t = tools.find(x=>x.name===sw.dataset.t); if (!on(t.g)) return;
+    t.on = !t.on; renderList(); recalc();
+  });
+}
+$("#q").oninput = renderList;
+
+// поповер: hover — превью, click — панель
+const sbw = $("#sbw"), chip = $("#chip"), tip = $("#tip"), pop = $("#pop");
+let pinned = false, hoverT;
+chip.onclick = () => { pinned = !pinned; pop.style.display = pinned ? "block" : "none"; tip.style.display = "none"; };
+chip.onmouseenter = () => { if (!pinned) { hoverT = setTimeout(() => tip.style.display = "block", 250); } };
+chip.onmouseleave = () => { clearTimeout(hoverT); if (!pinned) tip.style.display = "none"; };
+document.addEventListener("click", e => { if (pinned && !sbw.contains(e.target)) { pinned = false; pop.style.display = "none"; } });
+function hidePop(){ pinned = false; pop.style.display = "none"; }
+function openModal(){ hidePop(); $("#bd").style.display = "flex"; renderList(); }
+function closeModal(){ $("#bd").style.display = "none"; }
+$("#bd").onclick = e => { if (e.target.id === "bd") closeModal(); };
+document.querySelectorAll('[data-g]').forEach(sw => sw.onclick = () => {
+  groups[sw.dataset.g].on = !groups[sw.dataset.g].on;
+  sw.classList.toggle("on"); renderList(); recalc();
+});
+renderList(); recalc();
+</script>
+</body>
+</html>
