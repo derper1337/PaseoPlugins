@@ -817,16 +817,6 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
                 <Icon name="CornerDownLeft" size={14} color={colors.accent ?? colors.foreground} />
               </Pressable>
             </View>
-            <Text
-              style={{
-                color: colors.foregroundMuted,
-                fontSize: fontSmall,
-                paddingHorizontal: 6,
-                paddingTop: 2,
-              }}
-            >
-              Tip: right-click a row (hold on touch) for actions.
-            </Text>
           </View>
         ) : null}
 
@@ -851,12 +841,6 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
               setMenu(null);
               openFile(menu.target.path);
             }}
-            onSetRoot={() =>
-              changeRoot(
-                menu.target.path,
-                `Root: ${displayPath(menu.target.path, info?.home ?? null)}`,
-              )
-            }
             onCreate={(name, kind) =>
               runMutation(
                 createEntry({ parent: menu.parent, name, kind }),

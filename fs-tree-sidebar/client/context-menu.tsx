@@ -22,7 +22,6 @@ interface ContextMenuProps {
   container: ContainerMetrics | null;
   onClose: () => void;
   onOpen: () => void;
-  onSetRoot: () => void;
   onCreate: (name: string, kind: "file" | "directory") => Promise<void>;
   onRename: (name: string) => Promise<void>;
   onDelete: () => Promise<void>;
@@ -55,7 +54,6 @@ export function ContextMenu({
   container,
   onClose,
   onOpen,
-  onSetRoot,
   onCreate,
   onRename,
   onDelete,
@@ -92,9 +90,6 @@ export function ContextMenu({
     if (target.kind === "file") {
       list.push({ key: "open", label: "Open", icon: "SquareArrowOutUpRight", press: onOpen });
     }
-    if (target.kind === "directory") {
-      list.push({ key: "root", label: "Set as root", icon: "FolderTree", press: onSetRoot });
-    }
     if (target.kind !== "file") {
       list.push({ key: "new-file", label: "New file…", icon: "FilePlus", press: () => setMode("new-file") });
       list.push({
@@ -115,7 +110,7 @@ export function ContextMenu({
       });
     }
     return list;
-  }, [onOpen, onSetRoot, target.kind]);
+  }, [onOpen, target.kind]);
 
   const cardStyle = useMemo(() => {
     const base: { position: "absolute"; left?: number; right?: number; top?: number; bottom?: number; width?: number } = {
