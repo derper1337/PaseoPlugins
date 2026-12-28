@@ -1,6 +1,6 @@
 import { Pressable, Text, View, TextInput, ScrollView } from "react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PluginButtonContentProps } from "@getpaseo/plugin/client";
+import type { PluginTheme } from "@getpaseo/plugin";
 import { usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import type { McpHealthItem } from "../shared/rpc";
 import { FIXED_TOKENS, GROUPS, PROVIDER_ID, TOOLS } from "../shared/catalog";
@@ -10,7 +10,13 @@ import { Toggle } from "./toggle";
 
 export type SwitchboardStats = { active: number; total: number; mcpOn: number; mcpTotal: number; after: number };
 
-export function SwitchboardPopover(props: PluginButtonContentProps & { onStats?: (s: SwitchboardStats) => void }) {
+export type SwitchboardPopoverProps = {
+  theme: PluginTheme;
+  layout: { compact: boolean };
+  onStats?: (s: SwitchboardStats) => void;
+};
+
+export function SwitchboardPopover(props: SwitchboardPopoverProps) {
   const { theme, layout } = props;
   const paseo = usePaseo();
   const settings = useSettings(switchboardSettings);
