@@ -1,25 +1,15 @@
-import { useSyncExternalStore } from "react";
-import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { SidebarFooterIcon } from "@getpaseo/plugin/client/ui";
+import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { createFilesView } from "./client/files-view";
+import { createViewSwitchChips } from "./client/switch-chips";
 
-/** Footer icon reflecting whether the Files view is the sidebar's active view. */
-function createToggleIcon(client: PluginClientContext) {
-  const subscribe = (listener: () => void) => client.sidebarView.subscribe(listener);
-  const getSnapshot = () => client.sidebarView.isActive("files");
-
-  return function FilesToggleIcon() {
-    const active = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-    return (
-      <SidebarFooterIcon
-        icon="FolderTree"
-        label="Files"
-        active={active}
-        onPress={() => {
-          void client.sidebarView.toggle("files");
-        }}
-      />
-    );
+/**
+ * The always-visible `Workspaces | Files` chips. Rendered as a sidebar header item, which the app
+ * draws in the sidebar's nav area on every view — the stock workspaces list included.
+ */
+function createSwitchItem(client: PluginClientContext) {
+  const Chips = createViewSwitchChips(client.sidebarView);
+  return function SwitchItem(props: PluginSidebarItemProps) {
+    return <Chips theme={props.theme} />;
   };
 }
 
@@ -31,6 +21,12 @@ export default function contribute(client: PluginClientContext) {
     title: "Files",
     description: "File-system tree with a selectable root; opens files in the active workspace",
     Component: FilesView,
+  });
+
+  const stopSwitchChips = client.addSidebarHeaderItem({
+    id: "switch",
+    title: "Workspaces or Files",
+    Component: createSwitchItem(client),
   });
 
   const stopToggleAction = client.addAction({
@@ -49,17 +45,11 @@ export default function contribute(client: PluginClientContext) {
     keywords: ["files", "tree", "explorer", "файлы", "дерево", "fs"],
   });
 
-  const stopFooterIcon = client.addSidebarFooterIcon({
-    id: "open",
-    title: "Files",
-    Component: createToggleIcon(client),
-  });
-
   return () => {
     stopView();
+    stopSwitchChips();
     stopToggleAction();
     stopKeybinding();
     stopCommandItem();
-    stopFooterIcon();
   };
 }

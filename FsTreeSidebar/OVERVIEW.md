@@ -2,13 +2,16 @@
 
 A Paseo sidebar plugin that adds a **Files** view: a lazily expanded file-system tree over the
 whole host, with a freely selectable root. It complements the default Workspaces sidebar instead
-of replacing it — the view's header carries a **Workspaces / Files** tab strip, a footer icon
-toggles the two, and `Mod+Alt+F` (configurable in Settings → Shortcuts) works from anywhere.
+of replacing it — the sidebar's nav area always carries a **Workspaces / Files** chip pair, so
+switching takes one click from either side. `Mod+Alt+F` (configurable in Settings → Shortcuts)
+and a Command Center row toggle the view too.
 
 ## What it does
 
-- **Second sidebar tab**: registers a sidebar view (`Files`) with a small tab strip on top.
-  *Workspaces* returns to the stock sidebar; *Files* is this tree.
+- **Second sidebar tab**: registers a sidebar view (`Files`). The `Workspaces | Files` chips are
+  contributed as a sidebar header item, so they render above the view slot on every view —
+  the stock workspaces list included. On phones, where the nav area is hidden, the same chips
+  draw at the top of the Files view itself.
 - **Whole file system**: the tree starts at the host home directory and can be re-rooted anywhere
   — the daemon's own explorer is not involved, so nothing is scoped to a project or workspace.
 - **Selectable root, inside the view**: a root bar holds quick locations (Home, File system,
@@ -20,6 +23,8 @@ toggles the two, and `Mod+Alt+F` (configurable in Settings → Shortcuts) works 
   Without an active workspace the plugin says so instead of failing silently.
 - **Compact and lazy**: directories load on expand (2 000 entries per directory, cut-off says so),
   the list is virtualized, and a refresh button re-reads everything currently expanded.
+- **Flush with the sidebar**: the tree starts right under the nav area — no extra top padding —
+  because the app stops drawing its top gap once a header item exists.
 
 ## How it works
 

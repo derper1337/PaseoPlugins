@@ -10,6 +10,7 @@ import {
 import type { PluginSidebarViewController } from "@getpaseo/plugin/client";
 import { fsRootsRpc, listDirRpc, type FsEntry } from "../shared/rpc";
 import { loadSavedRoot, saveRoot } from "./persist";
+import { createViewSwitchChips } from "./switch-chips";
 
 type Listing =
   | { status: "loading" }
@@ -88,9 +89,9 @@ function fileIconName(name: string): string {
  * panel accepts absolute and `~/…` paths, so files outside the workspace open fine).
  */
 export function createFilesView(sidebarView: PluginSidebarViewController) {
-  const selectDefault = () => {
-    void sidebarView.selectDefault();
-  };
+  // Only compact layouts (phones) render the chips inside the view: on desktop the chips live in
+  // the sidebar's nav area, above the view slot, where every view shows them.
+  const SwitchChips = createViewSwitchChips(sidebarView);
 
   function FilesView(view: PluginSidebarViewProps) {
     const { theme } = view;
@@ -593,51 +594,11 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
 
     return (
       <View style={{ flex: 1, minHeight: 0 }}>
-        {/* Tab strip: back to the default workspaces view, or stay here. */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            paddingHorizontal: 8,
-            paddingTop: 8,
-            paddingBottom: 4,
-          }}
-        >
-          {(
-            [
-              { id: "spaces", label: "Workspaces", onPress: selectDefault, active: false },
-              { id: "files", label: "Files", onPress: undefined, active: true },
-            ] as const
-          ).map((tab) => (
-            <Pressable
-              key={tab.id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab.active }}
-              onPress={tab.onPress}
-              style={({ pressed }) => ({
-                paddingHorizontal: 10,
-                paddingVertical: 3,
-                borderRadius: 6,
-                backgroundColor: tab.active
-                  ? colors.surface2
-                  : pressed
-                    ? colors.surface1
-                    : "transparent",
-              })}
-            >
-              <Text
-                style={{
-                  color: tab.active ? colors.accent ?? colors.foreground : colors.foregroundMuted,
-                  fontSize: fontSmall,
-                  fontWeight: tab.active ? "600" : "400",
-                }}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        {view.layout.compact ? (
+          <View style={{ paddingHorizontal: 4, paddingTop: 2 }}>
+            <SwitchChips theme={theme} />
+          </View>
+        ) : null}
 
         {/* Root bar: current root, up, refresh, picker toggle. */}
         <View
@@ -646,6 +607,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             alignItems: "center",
             gap: 2,
             paddingHorizontal: 8,
+            paddingTop: 2,
             paddingBottom: 4,
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
