@@ -255,13 +255,17 @@ function HostCount({ serverId }: { serverId: string }) {
   const [direct, setDirect] = useState("…");
   useEffect(() => {
     let alive = true;
-    getPaseoClient(serverId)
-      .workspaces.list()
-      .then((result: { entries?: unknown[] }) => {
-        if (alive) setDirect(String(result.entries?.length ?? "?"));
+    const api = getPaseoClient(serverId);
+    Promise.all([
+      api.workspaces.list().then((r: { entries?: unknown[] }) => `ws=${r.entries?.length ?? "?"}`),
+      api.agents.list().then((r: { entries?: unknown[] }) => `agents=${r.entries?.length ?? "?"}`),
+      api.projects.list().then((r: { entries?: unknown[] }) => `projects=${r.entries?.length ?? "?"}`),
+    ])
+      .then((parts) => {
+        if (alive) setDirect(parts.join(" "));
       })
       .catch((error: unknown) => {
-        if (alive) setDirect(`err:${error instanceof Error ? error.message.slice(0, 40) : String(error)}`);
+        if (alive) setDirect(`err:${error instanceof Error ? error.message.slice(0, 60) : String(error)}`);
       });
     return () => {
       alive = false;
