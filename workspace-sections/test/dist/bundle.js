@@ -55441,7 +55441,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v20";
+  var BUILD = "v21";
   var SECTION_METADATA_KEY = "workspaceSection";
   var sectionSchema = external_exports.object({
     id: external_exports.string().min(1),
@@ -55740,13 +55740,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   // client/status.tsx
   var import_react32 = __toESM(require_react());
   var import_jsx_runtime22 = __toESM(require_jsx_runtime());
-  var RUNNING_COLOR = "#4fa3ff";
+  var MARKER_SIZE = 12;
   function attentionOf(agent) {
     if (agent.status === "running" || agent.status === "initializing") return "running";
-    if (agent.status === "error") return "problem";
-    if (!agent.requiresAttention) return "read";
-    return agent.attentionReason === "finished" ? "finished" : "problem";
+    const problem = agent.status === "error" || agent.attentionReason !== null && agent.attentionReason !== "finished";
+    if (agent.requiresAttention) return problem ? "problem" : "finished";
+    return problem ? "read-problem" : "read";
   }
+  var RUNNING_COLOR = "#4fa3ff";
+  var UNREAD_SUCCESS_COLOR = "#35e07a";
+  var READ_PROBLEM_COLOR = "#8a3a3a";
+  var READ_COLOR = "#3a3a3a";
   function useLoop(build, duration3) {
     const value = (0, import_react32.useRef)(new Animated_default2.Value(0)).current;
     (0, import_react32.useEffect)(() => {
@@ -55756,7 +55760,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }, [build, duration3, value]);
     return value;
   }
-  function ChaseSquares({ color, size = 12 }) {
+  function ChaseSquares({ color, size = MARKER_SIZE }) {
     const step = 1e3 / 3;
     const tick = useLoop(
       (value) => Animated_default2.loop(
@@ -55793,24 +55797,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7 }, accessibilityLabel: "Running", children: rings });
   }
-  function Pulse({ color, size = 7 }) {
+  function Pulse({ color, size = MARKER_SIZE }) {
     const opacity = useLoop(
       (value) => Animated_default2.loop(
         Animated_default2.sequence([
-          Animated_default2.timing(value, { toValue: 0.35, duration: 600, useNativeDriver: false }),
-          Animated_default2.timing(value, { toValue: 1, duration: 600, useNativeDriver: false })
+          Animated_default2.timing(value, { toValue: 0.55, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false }),
+          Animated_default2.timing(value, { toValue: 1, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false })
         ])
       ),
-      1200
+      1800
     );
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+    const inset = size / 6;
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       Animated_default2.View,
       {
-        style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }
+        style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
       }
-    );
+    ) });
   }
-  function Blink({ color, size = 7 }) {
+  function Blink({ color, size = MARKER_SIZE }) {
     const opacity = useLoop(
       (value) => Animated_default2.loop(
         Animated_default2.sequence([
@@ -55820,26 +55825,30 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       ),
       440
     );
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+    const inset = size / 6;
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       Animated_default2.View,
       {
-        style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }
+        style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
       }
-    );
+    ) });
   }
-  function Dot({ color, size = 7 }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color } });
+  function Dot({ color, size = MARKER_SIZE }) {
+    const inset = size / 6;
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color } }) });
   }
   function AgentStatusDot({ agent, theme: theme2 }) {
     switch (attentionOf(agent)) {
       case "running":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseSquares, { color: RUNNING_COLOR, size: 12 });
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseSquares, { color: RUNNING_COLOR });
       case "finished":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: theme2.colors.statusSuccess, size: 7 });
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: UNREAD_SUCCESS_COLOR });
       case "problem":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blink, { color: theme2.colors.statusDanger, size: 7 });
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blink, { color: theme2.colors.statusDanger });
+      case "read-problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_PROBLEM_COLOR });
       default:
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors.border, size: 7 });
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_COLOR });
     }
   }
   var workspaceColor = {
@@ -55851,7 +55860,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     done: "statusSuccess"
   };
   function StatusDot({ indicator, theme: theme2 }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors[workspaceColor[indicator]], size: 7 });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: theme2.colors[workspaceColor[indicator]] });
   }
 
   // client/rows.tsx

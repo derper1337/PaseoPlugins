@@ -2,18 +2,29 @@ import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
-export type Attention = "running" | "finished" | "problem" | "read";
+export const MARKER_SIZE = 12;
 
-/** Running colour. The theme has no blue token (accent follows the theme hue), so this is fixed. */
-export const RUNNING_COLOR = "#4fa3ff";
+export type Attention = "running" | "finished" | "problem" | "read" | "read-problem";
 
-/** Map an agent to one of the four attention states. `requiresAttention` clears once the user opens the session. */
+/**
+ * Map an agent to an attention state. `requiresAttention` clears once the user opens the session,
+ * but `attentionReason` keeps the kind of the last result, so a read problem stays distinguishable.
+ */
 export function attentionOf(agent: PluginAgentSnapshot): Attention {
   if (agent.status === "running" || agent.status === "initializing") return "running";
-  if (agent.status === "error") return "problem";
-  if (!agent.requiresAttention) return "read";
-  return agent.attentionReason === "finished" ? "finished" : "problem";
+  const problem = agent.status === "error" || (agent.attentionReason !== null && agent.attentionReason !== "finished");
+  if (agent.requiresAttention) return problem ? "problem" : "finished";
+  return problem ? "read-problem" : "read";
 }
+
+/** Fixed hues. The theme exposes no blue; its success/danger tokens are too dim for unread markers. */
+export const RUNNING_COLOR = "#4fa3ff";
+/** Saturated green for an unread finished answer; clearly above the theme's surface colours. */
+export const UNREAD_SUCCESS_COLOR = "#35e07a";
+/** Read-but-problem: danger hue, dimmed so it never competes with unread alerts. */
+export const READ_PROBLEM_COLOR = "#8a3a3a";
+/** Read: a grey just one step above the dark sidebar surface. */
+export const READ_COLOR = "#3a3a3a";
 
 function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, duration: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -26,7 +37,7 @@ function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, 
 }
 
 /** Three concentric squares; exactly one is bright at a time, inner -> middle -> outer. */
-export function ChaseSquares({ color, size = 12 }: { color: string; size?: number }) {
+export function ChaseSquares({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
   const step = 1000 / 3;
   const tick = useLoop(
     (value) =>
@@ -68,27 +79,30 @@ export function ChaseSquares({ color, size = 12 }: { color: string; size?: numbe
   );
 }
 
-/** Smooth pulse between fully bright and dim. */
-export function Pulse({ color, size = 7 }: { color: string; size?: number }) {
+/** Gentle breathing: slow sine between bright and medium, never near-invisible. */
+export function Pulse({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
   const opacity = useLoop(
     (value) =>
       Animated.loop(
         Animated.sequence([
-          Animated.timing(value, { toValue: 0.35, duration: 600, useNativeDriver: false }),
-          Animated.timing(value, { toValue: 1, duration: 600, useNativeDriver: false }),
+          Animated.timing(value, { toValue: 0.55, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+          Animated.timing(value, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
         ]),
       ),
-    1200,
+    1800,
   );
+  const inset = size / 6;
   return (
-    <Animated.View
-      style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }}
-    />
+    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+      <Animated.View
+        style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }}
+      />
+    </View>
   );
 }
 
 /** Hard blink: on/off, no easing. Demands attention until the session is opened. */
-export function Blink({ color, size = 7 }: { color: string; size?: number }) {
+export function Blink({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
   const opacity = useLoop(
     (value) =>
       Animated.loop(
@@ -99,30 +113,39 @@ export function Blink({ color, size = 7 }: { color: string; size?: number }) {
       ),
     440,
   );
+  const inset = size / 6;
   return (
-    <Animated.View
-      style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color, opacity }}
-    />
+    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+      <Animated.View
+        style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }}
+      />
+    </View>
   );
 }
 
-export function Dot({ color, size = 7 }: { color: string; size?: number }) {
+/** Static marker: a filled square the size of the chase indicator's inner square. */
+export function Dot({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
+  const inset = size / 6;
   return (
-    <View style={{ width: size, height: size, marginRight: 7, borderRadius: size / 2, backgroundColor: color }} />
+    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+      <View style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color }} />
+    </View>
   );
 }
 
-/** Agent session marker: running / unread-finished / unread-problem / read. */
+/** Agent session marker: running / unread finished / unread problem / read / read problem. */
 export function AgentStatusDot({ agent, theme }: { agent: PluginAgentSnapshot; theme: PluginTheme }) {
   switch (attentionOf(agent)) {
     case "running":
-      return <ChaseSquares color={RUNNING_COLOR} size={12} />;
+      return <ChaseSquares color={RUNNING_COLOR} />;
     case "finished":
-      return <Pulse color={theme.colors.statusSuccess} size={7} />;
+      return <Pulse color={UNREAD_SUCCESS_COLOR} />;
     case "problem":
-      return <Blink color={theme.colors.statusDanger} size={7} />;
+      return <Blink color={theme.colors.statusDanger} />;
+    case "read-problem":
+      return <Dot color={READ_PROBLEM_COLOR} />;
     default:
-      return <Dot color={theme.colors.border} size={7} />;
+      return <Dot color={READ_COLOR} />;
   }
 }
 
@@ -137,5 +160,5 @@ const workspaceColor: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = 
 
 /** Fallback for a workspace with no agent snapshot: static dot by workspace indicator. */
 export function StatusDot({ indicator, theme }: { indicator: WorkspaceIndicator; theme: PluginTheme }) {
-  return <Dot color={theme.colors[workspaceColor[indicator]]} size={7} />;
+  return <Dot color={theme.colors[workspaceColor[indicator]]} />;
 }
