@@ -98,6 +98,14 @@ export function __setDemo(state: "running" | "finished" | "problem" | "read-prob
   emit();
 }
 
+/** Simulates the "+" flow: a workspace row that exists before its agent does. */
+export function __addBareWorkspace() {
+  const ref = { kind: "workspace", hostId: "local", id: `wks_bare_${Date.now()}`, key: `workspace:wks_bare_${Date.now()}` };
+  store.workspaces = [...store.workspaces, { ref, hostId: "local", id: ref.id, name: "", title: null, indicator: "done", indicatorLabel: "", pinnedAt: null, project: null, projectDisplayName: null, projectKey: null, metadata: {}, status: "done" }];
+  emit();
+  return ref.id;
+}
+
 export function __getStore() {
   return store;
 }
@@ -168,6 +176,15 @@ export function usePaseo() {
           __log(`archived ${item.name}`);
           emit();
           return { archivedAt: new Date().toISOString() };
+        },
+        setTitle: async (title: string) => {
+          const item = store.workspaces.find((w) => w.ref.key === (typeof workspace === "string" ? workspace : workspace.key));
+          if (item) { item.title = title; __log(`renamed → ${title}`); emit(); }
+          return { title };
+        },
+        setPinned: async (pinned: boolean) => {
+          const item = store.workspaces.find((w) => w.ref.key === (typeof workspace === "string" ? workspace : workspace.key));
+          if (item) { item.pinnedAt = pinned ? new Date().toISOString() : null; __log(`pinned=${pinned}`); emit(); }
         },
         setMetadata: async (patch: Record<string, unknown>) => {
           const key = typeof workspace === "string" ? workspace : workspace.key;

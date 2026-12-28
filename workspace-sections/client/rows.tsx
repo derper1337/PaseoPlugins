@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
@@ -23,6 +23,7 @@ import {
   type DropTargetInfo,
 } from "./drag";
 import { AgentStatusDot, StatusDot } from "./status";
+import { RenameField } from "./menu";
 
 /** A divider line with a caption: `──── ▾ icon Title 3 ────`. Draggable; optionally a drop zone. */
 export function DividerHeader({
@@ -141,14 +142,27 @@ export function WorkspaceRow({
   reference,
   view,
   controller,
+  openMenu,
+  renamingId = null,
+  onRenameEnd,
 }: {
   reference: WorkspaceRef;
   view: PluginSidebarViewProps;
   controller: DragController;
+  openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  renamingId?: string | null;
+  onRenameEnd?: () => void;
 }) {
   const workspace = useWorkspace(reference);
   const agents = useAgents({ where: (agent) => agent.workspace.key === reference.key });
-  const agent = useAgent(agents[0] ?? null);
+  const agentRef = agents[0];
+  const [isRunning, setRunning] = useState(false);
+  const [localRenaming, setLocalRenaming] = useState(false);
+  const renaming = localRenaming || renamingId === reference.key;
+  const setRenaming = (on: boolean) => {
+    setLocalRenaming(on);
+    if (!on) onRenameEnd?.();
+  };
   const paseo = usePaseo();
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const open = useCallback(
@@ -157,22 +171,34 @@ export function WorkspaceRow({
   );
   // Middle-click: archive the session's workspace. Running sessions are left alone so a stray
   // click never kills live work. A blocked archive (warnings) surfaces its message under the row.
-  const onAuxClick = useCallback(
-    (event: { nativeEvent: { button?: number } }) => {
-      if (event.nativeEvent.button !== 1) return;
-      if (agent?.status === "running" || agent?.status === "initializing") return;
-      setArchiveError(null);
-      void paseo.workspaces
-        .ref(reference)
-        .archive()
-        .then((result: { archivedAt: string | null; error?: string | null }) => {
-          if (result.archivedAt == null) setArchiveError(result.error ?? "Archive blocked");
-        })
-        .catch((error: unknown) => {
-          setArchiveError(error instanceof Error ? error.message : String(error));
-        });
+  const archive = useCallback(() => {
+    if (isRunning) return;
+    setArchiveError(null);
+    void paseo.workspaces
+      .ref(reference)
+      .archive()
+      .then((result: { archivedAt: string | null; error?: string | null }) => {
+        if (result.archivedAt == null) setArchiveError(result.error ?? "Archive blocked");
+      })
+      .catch((error: unknown) => {
+        setArchiveError(error instanceof Error ? error.message : String(error));
+      });
+  }, [isRunning, paseo, reference]);
+
+  // Middle button archives. Handled on pointerdown and cancelled for the browser, otherwise
+  // Chromium turns the press into its autoscroll gesture and the row never sees a click.
+  // Right button opens the context menu.
+  const onPointerDown = useCallback(
+    (event: {
+      nativeEvent: { button?: number; clientX?: number; clientY?: number; preventDefault?: () => void };
+    }) => {
+      const button = event.nativeEvent.button;
+      if (button !== 1 && button !== 2) return;
+      event.nativeEvent.preventDefault?.();
+      if (button === 1) archive();
+      else openMenu(reference, { x: event.nativeEvent.clientX ?? 0, y: event.nativeEvent.clientY ?? 0 });
     },
-    [agent?.status, paseo, reference],
+    [archive, openMenu, reference],
   );
   const label = workspace?.title ?? workspace?.name ?? reference.id;
   const theme = view.theme;
@@ -206,7 +232,7 @@ export function WorkspaceRow({
   return (
     <View
       {...handleProps}
-      {...({ onAuxClick } as object)}
+      {...({ onPointerDown } as object)}
       testID={`ws-${reference.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Open ${label}`}
@@ -225,14 +251,26 @@ export function WorkspaceRow({
           },
         ]}
       >
-        {agent ? (
-          <AgentStatusDot agent={agent} theme={theme} />
+        {agentRef ? (
+          <AgentMarker agentRef={agentRef} theme={theme} onRunning={setRunning} />
         ) : workspace.indicator ? (
           <StatusDot indicator={workspace.indicator} theme={theme} />
         ) : null}
-        <Text numberOfLines={1} style={style}>
-          {label}
-        </Text>
+        {renaming ? (
+          <RenameField
+            initial={workspace.title ?? workspace.name}
+            theme={theme}
+            onCommit={(value) => {
+              setRenaming(false);
+              void paseo.workspaces.ref(reference).setTitle(value);
+            }}
+            onCancel={() => setRenaming(false)}
+          />
+        ) : (
+          <Text numberOfLines={1} style={style}>
+            {label}
+          </Text>
+        )}
       </Pressable>
       {archiveError ? (
         <Text numberOfLines={2} style={{ color: theme.colors.statusDanger, fontSize: 11, flex: 1 }}>
@@ -241,6 +279,22 @@ export function WorkspaceRow({
       ) : null}
     </View>
   );
+}
+
+function AgentMarker({
+  agentRef,
+  theme,
+  onRunning,
+}: {
+  agentRef: AgentRef;
+  theme: PluginSidebarViewProps["theme"];
+  onRunning: (running: boolean) => void;
+}) {
+  const agent = useAgent(agentRef);
+  const isRunning = agent?.status === "running" || agent?.status === "initializing";
+  useEffect(() => onRunning(isRunning), [isRunning, onRunning]);
+  if (!agent) return null;
+  return <AgentStatusDot agent={agent} theme={theme} />;
 }
 
 export function ProjectHeading({
@@ -357,12 +411,18 @@ export function Rows({
   view,
   controller,
   ordered = false,
+  openMenu,
+  renamingId,
+  onRenameEnd,
 }: {
   items: readonly WorkspaceRef[];
   view: PluginSidebarViewProps;
   controller: DragController;
   /** When true each row is also an ordering drop zone (drop on the upper/lower half inserts before/after). */
   ordered?: boolean;
+  openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  renamingId?: string | null;
+  onRenameEnd?: () => void;
 }) {
   const siblings = useMemo(() => items.map((item) => item.key), [items]);
   return (
@@ -375,6 +435,9 @@ export function Rows({
           siblings={siblings}
           enabled={ordered}
           view={view}
+          openMenu={openMenu}
+          renamingId={renamingId}
+          onRenameEnd={onRenameEnd}
         />
       ))}
     </>
@@ -387,12 +450,18 @@ function RowDropZone({
   siblings,
   enabled,
   view,
+  openMenu,
+  renamingId,
+  onRenameEnd,
 }: {
   controller: DragController;
   reference: WorkspaceRef;
   siblings: readonly string[];
   enabled: boolean;
   view: PluginSidebarViewProps;
+  openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  renamingId?: string | null;
+  onRenameEnd?: () => void;
 }) {
   const zoneKey = `row:${reference.key}`;
   const info = useMemo<DropTargetInfo>(
@@ -405,7 +474,10 @@ function RowDropZone({
     if (controller.drag.payload.kind !== "workspace") return "none";
     return drop.half === "before" ? "top" : "bottom";
   })();
-  if (!enabled) return <WorkspaceRow reference={reference} view={view} controller={controller} />;
+  if (!enabled)
+    return (
+      <WorkspaceRow reference={reference} view={view} controller={controller} openMenu={openMenu} renamingId={renamingId} onRenameEnd={onRenameEnd} />
+    );
   return (
     <DropZone
       controller={controller}
@@ -418,7 +490,14 @@ function RowDropZone({
       tint={view.theme.colors.surface1}
       style={{ borderRadius: 6 }}
     >
-      <WorkspaceRow reference={reference} view={view} controller={controller} />
+      <WorkspaceRow
+        reference={reference}
+        view={view}
+        controller={controller}
+        openMenu={openMenu}
+        renamingId={renamingId}
+        onRenameEnd={onRenameEnd}
+      />
     </DropZone>
   );
 }

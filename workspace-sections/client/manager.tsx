@@ -10,6 +10,7 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import {
+  ScrollView,
   SettingsAction,
   SettingsCard,
   SettingsInput,
@@ -224,7 +225,7 @@ export function SectionsManagerScreen(view: PluginScreenProps) {
   };
 
   return (
-    <View style={{ gap: 16 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 24 }}>
       <SettingsSection title="Sections" info="Divider lines with captions shown in the sidebar Sections view. Reorder them by dragging in the sidebar.">
         <SettingsCard>
           {sections.length === 0 ? (
@@ -286,6 +287,6 @@ export function SectionsManagerScreen(view: PluginScreenProps) {
           ))}
         </SettingsCard>
       </SettingsSection>
-    </View>
+    </ScrollView>
   );
 }

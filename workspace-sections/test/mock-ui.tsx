@@ -39,8 +39,12 @@ export function ProjectIcon({ project, displayName }: any) {
 }
 
 export const ScrollView = (props: any) => {
-  const { style, ...rest } = props;
-  return <View style={[style, { overflow: "auto" as const, flex: 1 }]} {...rest} />;
+  const { style, contentContainerStyle, ...rest } = props;
+  return (
+    <View style={[style, { overflow: "auto" as const, flex: 1 }]} {...rest}>
+      <View style={contentContainerStyle}>{props.children}</View>
+    </View>
+  );
 };
 
 export function SidebarRow(_props: any) {

@@ -2,15 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
 import {
+  useAgent,
+  useAgents,
   usePaseo,
   useSettings,
+  useWorkspace,
   useWorkspaces,
+  type AgentRef,
   type Group,
   type PluginSidebarViewProps,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { BUILD, SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
+import { SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
+import { ContextMenu } from "./menu";
 import {
   DropZone,
   useDragController,
@@ -26,6 +31,25 @@ const isAssigned = (
 ) => !item.pinnedAt && String(item.metadata[SECTION_METADATA_KEY] ?? "") === sectionId;
 
 const byName = { orderBy: "name" as const };
+
+type OpenMenu = (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+
+interface MenuState {
+  workspace: WorkspaceRef;
+  x: number;
+  y: number;
+}
+
+function useMenuFacts(menu: MenuState | null) {
+  const workspace = useWorkspace(menu?.workspace ?? "");
+  const agents = useAgents({ where: (agent) => agent.workspace.key === (menu?.workspace.key ?? "") });
+  const agent = useAgent(agents[0] ?? "");
+  return {
+    label: workspace?.title ?? workspace?.name ?? menu?.workspace.id ?? "",
+    pinned: !!workspace?.pinnedAt,
+    running: agent?.status === "running" || agent?.status === "initializing",
+  };
+}
 
 /** Apply the user's manual session order inside one project group; unknown keys keep name order at the end. */
 function applyManualOrder(group: Group<WorkspaceRef>, order: readonly string[] | undefined): Group<WorkspaceRef> {
@@ -63,6 +87,9 @@ function ProjectGroup({
   order,
   sectionInfo,
   zonePrefix,
+  openMenu,
+  renamingId,
+  onRenameEnd,
 }: {
   group: Group<WorkspaceRef>;
   view: PluginSidebarViewProps;
@@ -70,6 +97,9 @@ function ProjectGroup({
   order: readonly string[];
   sectionInfo: DropTargetInfo;
   zonePrefix: string;
+  openMenu: OpenMenu;
+  renamingId: string | null;
+  onRenameEnd: () => void;
 }) {
   const sorted = useMemo(() => applyManualOrder(group, order), [group, order]);
   const areaKey = `${zonePrefix}:area:${group.key}`;
@@ -82,7 +112,15 @@ function ProjectGroup({
       ) : (
         <ProjectGroupHeading projectKey={group.key} title={group.title} view={view} trailing />
       )}
-      <Rows items={sorted.items} view={view} controller={controller} ordered />
+      <Rows
+        items={sorted.items}
+        view={view}
+        controller={controller}
+        ordered
+        openMenu={openMenu}
+        renamingId={renamingId}
+        onRenameEnd={onRenameEnd}
+      />
       {group.key === "__noproject" ? null : (
         <NewWorkspaceRow projectKey={group.key} title={group.title} view={view} />
       )}
@@ -128,6 +166,9 @@ function SectionBlock({
   view,
   controller,
   order,
+  openMenu,
+  renamingId,
+  onRenameEnd,
 }: {
   section: Section;
   index: number;
@@ -136,6 +177,9 @@ function SectionBlock({
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
+  openMenu: OpenMenu;
+  renamingId: string | null;
+  onRenameEnd: () => void;
 }) {
   const counter = useWorkspaces({
     where: (item) => isAssigned(item, section.id),
@@ -196,6 +240,9 @@ function SectionBlock({
             order={order}
             sectionInfo={info}
             zonePrefix={`section:${section.id}`}
+            openMenu={openMenu}
+            renamingId={renamingId}
+            onRenameEnd={onRenameEnd}
           />
         ))}
       </Collapsible>
@@ -212,11 +259,17 @@ function UnsectionedBlock({
   view,
   controller,
   order,
+  openMenu,
+  renamingId,
+  onRenameEnd,
 }: {
   sectionIds: readonly string[];
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
+  openMenu: OpenMenu;
+  renamingId: string | null;
+  onRenameEnd: () => void;
 }) {
   const known = useMemo(() => new Set(sectionIds), [sectionIds]);
   const groups = useWorkspaces({
@@ -241,6 +294,9 @@ function UnsectionedBlock({
           order={order}
           sectionInfo={info}
           zonePrefix="unsectioned"
+          openMenu={openMenu}
+          renamingId={renamingId}
+          onRenameEnd={onRenameEnd}
         />
       ))}
     </View>
@@ -250,6 +306,14 @@ function UnsectionedBlock({
 export function SectionsView(view: PluginSidebarViewProps) {
   const paseo = usePaseo();
   const settings = useSettings(layout);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [menuNotice, setMenuNotice] = useState<string | null>(null);
+  const facts = useMenuFacts(menu);
+  const openMenu: OpenMenu = useCallback((reference, at) => {
+    setMenu({ workspace: reference, x: at.x, y: at.y });
+  }, []);
+  const onRenameEnd = useCallback(() => setRenamingId(null), []);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -341,8 +405,12 @@ export function SectionsView(view: PluginSidebarViewProps) {
 
   const rootRef = useRef<ComponentRef<typeof View> | null>(null);
   const rootY = useRef(new Animated.Value(0)).current;
+  const [rootBox, setRootBox] = useState({ x: 0, y: 0, w: 360, h: 600 });
   const measureRoot = useCallback(() => {
-    rootRef.current?.measureInWindow((_x, y) => rootY.setValue(y));
+    rootRef.current?.measureInWindow((x, y, w, h) => {
+      rootY.setValue(y);
+      setRootBox((prev) => (prev.x === x && prev.y === y && prev.w === w && prev.h === h ? prev : { x, y, w, h }));
+    });
   }, []);
   useEffect(() => {
     measureRoot();
@@ -386,6 +454,9 @@ export function SectionsView(view: PluginSidebarViewProps) {
           view={view}
           controller={controller}
           order={settings.values.order ?? []}
+          openMenu={openMenu}
+          renamingId={renamingId}
+          onRenameEnd={onRenameEnd}
         />
 
         {pinned.length ? (
@@ -402,7 +473,14 @@ export function SectionsView(view: PluginSidebarViewProps) {
               indicator="none"
             />
             <Collapsible collapsed={pinnedCollapsed}>
-              <Rows items={pinned} view={view} controller={controller} />
+              <Rows
+                items={pinned}
+                view={view}
+                controller={controller}
+                openMenu={openMenu}
+                renamingId={renamingId}
+                onRenameEnd={onRenameEnd}
+              />
             </Collapsible>
           </View>
         ) : null}
@@ -417,23 +495,19 @@ export function SectionsView(view: PluginSidebarViewProps) {
             view={view}
             controller={controller}
             order={settings.values.order ?? []}
+            openMenu={openMenu}
+            renamingId={renamingId}
+            onRenameEnd={onRenameEnd}
           />
         ))}
 
         {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
         {assign.error ? <Text style={style}>{assign.error.message}</Text> : null}
-        <Text
-          style={{
-            color: view.theme.colors.foregroundMuted,
-            fontSize: 10,
-            opacity: 0.5,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-          }}
-        >
-          workspace-sections {BUILD}
-        </Text>
-
+        {menuNotice ? (
+          <Text style={{ color: view.theme.colors.statusDanger, fontSize: 11, paddingHorizontal: 12, paddingVertical: 4 }}>
+            {menuNotice}
+          </Text>
+        ) : null}
       </ScrollView>
       {controller.drag?.active ? (
         <Animated.View
@@ -465,6 +539,48 @@ export function SectionsView(view: PluginSidebarViewProps) {
             </Text>
           </View>
         </Animated.View>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          x={menu.x - rootBox.x}
+          y={menu.y - rootBox.y}
+          viewportWidth={rootBox.w}
+          viewportHeight={rootBox.h}
+          theme={view.theme}
+          onClose={() => setMenu(null)}
+          entries={[
+            {
+              id: "rename",
+              label: "Переименовать",
+              onSelect: () => setRenamingId(menu.workspace.key),
+            },
+            {
+              id: "pin",
+              label: facts.pinned ? "Открепить" : "Закрепить",
+              onSelect: () => {
+                void paseo.workspaces
+                  .ref(menu.workspace)
+                  .setPinned(!facts.pinned)
+                  .catch((error: unknown) => setMenuNotice(error instanceof Error ? error.message : String(error)));
+              },
+            },
+            {
+              id: "archive",
+              label: "Архивировать",
+              danger: true,
+              disabled: facts.running,
+              onSelect: () => {
+                void paseo.workspaces
+                  .ref(menu.workspace)
+                  .archive()
+                  .then((result: { archivedAt: string | null; error?: string | null }) => {
+                    if (result.archivedAt == null) setMenuNotice(result.error ?? "Архивация заблокирована");
+                  })
+                  .catch((error: unknown) => setMenuNotice(error instanceof Error ? error.message : String(error)));
+              },
+            },
+          ]}
+        />
       ) : null}
     </View>
   );
