@@ -25,8 +25,12 @@ interface CogmindEl {
   parentElement: CogmindEl | null;
   closest(selector: string): CogmindEl | null;
   querySelector(selector: string): CogmindEl | null;
+  querySelectorAll(selector: string): ArrayLike<CogmindEl>;
   scrollHeight: number;
   clientHeight: number;
+  scrollTop: number;
+  scrollTo(options: { top: number }): void;
+  addEventListener(type: string, listener: (ev?: unknown) => void): void;
 }
 
 interface Computed {
@@ -83,6 +87,7 @@ export function saveCogmindSettings(settings: CogmindSettings): void {
 let current: CogmindSettings | null = null;
 let observer: { observe(target: unknown, options: unknown): void; disconnect(): void } | null = null;
 let scanTimer: ReturnType<typeof setTimeout> | null = null;
+let resizeHooked = false;
 
 function settings(): CogmindSettings {
   if (!current) current = loadCogmindSettings();
@@ -105,9 +110,33 @@ export function applyCogmindStyles(next?: CogmindSettings): void {
     overlay.id = COGMIND_IDS.overlay;
     overlay.setAttribute("aria-hidden", "true");
     document.body?.appendChild(overlay);
-    startObserver();
     if (current.rollBand) insertBands();
   }
+
+  // The mutation scan and resize hook run even with CRT off: they keep the
+  // scroll-button marker and the jump widget in sync with the live DOM.
+  startObserver();
+  hookResize();
+  updateJumpWidget();
+}
+
+function hookResize(): void {
+  if (resizeHooked) return;
+  const g = globalThis as {
+    addEventListener?: (type: string, listener: () => void) => void;
+  };
+  if (!g.addEventListener) return;
+  resizeHooked = true;
+  g.addEventListener("resize", scheduleDecorate);
+}
+
+function unhookResize(): void {
+  if (!resizeHooked) return;
+  const g = globalThis as {
+    removeEventListener?: (type: string, listener: () => void) => void;
+  };
+  g.removeEventListener?.("resize", scheduleDecorate);
+  resizeHooked = false;
 }
 
 /** Re-measure live bands against their hosts and drop orphans whose host
@@ -137,8 +166,11 @@ export function removeCogmindStyles(): void {
   observer = null;
   if (scanTimer) clearTimeout(scanTimer);
   scanTimer = null;
+  unhookResize();
+  jumpToken++;
   document.getElementById(COGMIND_IDS.style)?.remove();
   document.getElementById(COGMIND_IDS.overlay)?.remove();
+  document.getElementById(COGMIND_IDS.jumpWidget)?.remove();
   for (const el of Array.from(document.querySelectorAll(`[data-${COGMIND_IDS.band}]`))) {
     el.remove();
   }
@@ -257,10 +289,151 @@ function insertBands(): void {
 const LABEL_RE = /^(thinking|думает|думание|выполнение команды|running command|command \()/i;
 const SCROLL_LABEL_RE =
   /^(scroll to bottom|scroll to latest|промотать вниз|прокрутить вниз|к последнему сообщению|в (самый )?низ|в конец чата)/i;
+const USER_MESSAGE_SELECTOR = '[data-testid="user-message"]';
+
+// --- Message jump widget -------------------------------------------------
+// A compact ▲▼ pad in the bottom-left corner of the chat transcript pane.
+// It complements the app's own outline rail (chat-outline-tick-*) with
+// sequential jumps across the user's own messages.
+
+let jumpToken = 0;
+
+/** The tall transcript scroller that actually contains user messages. */
+function findTranscript(): CogmindEl | null {
+  let best: CogmindEl | null = null;
+  let bestHeight = 0;
+  for (const el of Array.from(document.querySelectorAll("body *"))) {
+    const cs = computedStyle(el);
+    if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
+    if (el.clientHeight < 200) continue;
+    const r = rect(el);
+    if (r.width < 400) continue;
+    if (!el.querySelector(USER_MESSAGE_SELECTOR)) continue;
+    if (el.clientHeight > bestHeight) {
+      best = el;
+      bestHeight = el.clientHeight;
+    }
+  }
+  return best;
+}
+
+/** Offsets (scroller-relative top coordinates) of the user's messages. */
+function userMessageOffsets(scroller: CogmindEl): number[] {
+  const s = rect(scroller);
+  const out: number[] = [];
+  for (const el of Array.from(scroller.querySelectorAll(USER_MESSAGE_SELECTOR))) {
+    const r = rect(el);
+    if (r.height <= 0) continue;
+    out.push(Math.round(r.y - s.y + scroller.scrollTop));
+  }
+  return out.sort((a, b) => a - b);
+}
+
+export function removeJumpWidget(): void {
+  jumpToken++;
+  document.getElementById(COGMIND_IDS.jumpWidget)?.remove();
+}
+
+function ensureJumpWidget(): CogmindEl | null {
+  const existing = document.getElementById(COGMIND_IDS.jumpWidget);
+  if (existing) return existing;
+  if (!document.body) return null;
+  const w = document.createElement("div");
+  w.id = COGMIND_IDS.jumpWidget;
+  w.setAttribute("aria-label", "Cogmind: jump between your messages / переход по вашим сообщениям");
+  const up = document.createElement("button");
+  up.setAttribute("type", "button");
+  up.setAttribute("data-cogmind-jump", "prev");
+  up.setAttribute("aria-label", "Cogmind: previous user message / предыдущее ваше сообщение");
+  up.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+  up.addEventListener("click", () => {
+    jumpToUserMessage(-1);
+  });
+  const down = document.createElement("button");
+  down.setAttribute("type", "button");
+  down.setAttribute("data-cogmind-jump", "next");
+  down.setAttribute("aria-label", "Cogmind: next user message / следующее ваше сообщение");
+  down.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  down.addEventListener("click", () => {
+    jumpToUserMessage(1);
+  });
+  w.appendChild(up);
+  w.appendChild(down);
+  w.style.display = "none";
+  document.body.appendChild(w);
+  return w;
+}
+
+/** Position / show / hide the widget against the live transcript rect.
+ * Runs on every debounced DOM scan, so pane resizes and sidebar toggles
+ * keep the pad in the transcript's bottom-left corner. */
+function updateJumpWidget(): void {
+  if (!settings().jumpWidget) {
+    removeJumpWidget();
+    return;
+  }
+  const w = ensureJumpWidget();
+  if (!w) return;
+  const scroller = findTranscript();
+  if (!scroller || userMessageOffsets(scroller).length === 0) {
+    w.style.display = "none";
+    return;
+  }
+  const r = rect(scroller);
+  const size = 30;
+  const inset = 10;
+  const gap = 8;
+  w.style.display = "flex";
+  w.style.left = `${Math.round(r.x + inset)}px`;
+  w.style.top = `${Math.round(r.y + r.height - size - gap)}px`;
+}
+
+/** Jump to the previous (-1) or next (+1) user message relative to the
+ * current scroll position. Re-aligns for a few frames afterwards: the app
+ * reflows the transcript during streaming and can shift offsets under us.
+ * Returns false when there is no transcript to jump in. */
+export function jumpToUserMessage(dir: -1 | 1): boolean {
+  if (Platform.OS !== "web") return false;
+  const scroller = findTranscript();
+  if (!scroller) return false;
+  const offsets = userMessageOffsets(scroller);
+  if (offsets.length === 0) return false;
+  const cur = scroller.scrollTop;
+  const above = offsets.filter((o) => o < cur - 4);
+  const below = offsets.filter((o) => o > cur + 4);
+  const raw =
+    dir < 0
+      ? above.length
+        ? above[above.length - 1]
+        : offsets[0]
+      : below.length
+        ? below[0]
+        : offsets[offsets.length - 1];
+  const index = offsets.indexOf(raw);
+  const token = ++jumpToken;
+  const raf = (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame;
+  const align = (): boolean => {
+    const fresh = userMessageOffsets(scroller);
+    if (index >= fresh.length) return true;
+    const want = Math.max(0, fresh[index] - 12);
+    if (Math.abs(scroller.scrollTop - want) > 2) scroller.scrollTo({ top: want });
+    return false;
+  };
+  if (align() || !raf) return true;
+  let frames = 0;
+  const step = (): void => {
+    if (token !== jumpToken) return;
+    if (align() || ++frames > 40) return;
+    raf(step);
+  };
+  raf(step);
+  return true;
+}
 
 /** One decorative sweep over the live DOM: marks spinners, timeline labels
  * and the scroll button. Marker attributes only — nothing is hidden,
- * replaced or moved by JS. Debounced. */
+ * replaced or moved by JS (the jump widget is an additive element of our
+ * own, not a modification of the app's DOM). Debounced. */
 function decorate(): void {
   // Scroll-to-bottom: ONLY a <button> whose own aria-label says so. Glyph
   // matching is forbidden here: the same chevron-down path is used by the
@@ -300,6 +473,7 @@ function scheduleDecorate(): void {
     scanTimer = null;
     try {
       decorate();
+      updateJumpWidget();
       if (settings().crt && settings().rollBand) {
         insertBands();
         refreshBands();

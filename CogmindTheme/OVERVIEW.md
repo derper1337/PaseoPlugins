@@ -18,6 +18,11 @@ an optional CRT layer on top.
   inlined in the plugin, so nothing loads from the network.
 - **Square corners** (web/desktop): every border radius is removed, matching
   Cogmind's hard-edged panels.
+- **Message jump widget** (web/desktop): a compact ▲▼ pad in the bottom-left
+  corner of the chat transcript that jumps to your previous / next message.
+  Complements the built-in outline rail with sequential stepping. Toggles via
+  Settings → Plugins → Cogmind Theme, Ctrl+K ("Cogmind: jump …") or
+  Mod+Alt+ArrowUp / Mod+Alt+ArrowDown.
 
 ## How it works
 
@@ -36,6 +41,9 @@ under Settings → Appearance. No accounts or external tools are involved.
 
 - The CRT overlay, font and corner styles apply to the app running in a
   browser or the desktop app; phones and tablets receive the color theme only.
+- The jump widget and its hotkeys work on web/desktop. On very long sessions
+  the transcript is virtualized by the app, so a single jump may land on the
+  next already-mounted message; repeated presses walk through the rest.
 - All processing is local. Nothing is sent anywhere.
 - Settings persist per device in local storage. Resetting the settings or
   disabling the plugin returns the interface to the previous appearance.

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Paseo Browser Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    background: #0a0f0a;
+    color: #b8ccb8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 40px;
+  }
+  h1 {
+    color: #7dff9e;
+    font-size: 28px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: 1px solid #2d4a2d;
+    padding: 12px 24px;
+    background: #0d140d;
+  }
+  .clock {
+    font-size: 48px;
+    color: #d2ffd2;
+    text-shadow: 0 0 12px #46d96c88;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 96px);
+    gap: 10px;
+  }
+  .cell {
+    height: 96px;
+    border: 1px solid #2d4a2d;
+    background: #0d140d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #5a7a5a;
+    transition: all .15s;
+    cursor: pointer;
+  }
+  .cell:hover { background: #16301c; color: #7dff9e; }
+  .cell.on {
+    background: #46d96c;
+    color: #041004;
+    box-shadow: 0 0 18px #46d96c66;
+    font-weight: bold;
+  }
+  footer { font-size: 12px; color: #3d5c3d; }
+</style>
+</head>
+<body>
+  <h1>Paseo browser test page</h1>
+  <div class="clock" id="clock">--:--:--</div>
+  <div class="grid" id="grid"></div>
+  <footer>Если вы видите часы и можете кликать клетки — рендер и JS работают</footer>
+<script>
+  const clock = document.getElementById("clock");
+  setInterval(() => clock.textContent = new Date().toLocaleTimeString("ru-RU"), 500);
+  const grid = document.getElementById("grid");
+  for (let i = 1; i <= 16; i++) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.textContent = i;
+    c.onclick = () => c.classList.toggle("on");
+    grid.appendChild(c);
+  }
+</script>
+</body>
+</html>

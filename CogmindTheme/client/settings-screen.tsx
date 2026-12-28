@@ -95,6 +95,21 @@ export function CogmindSettingsScreen({ theme }: PluginSurfaceProps) {
         </SettingsCard>
       </SettingsSection>
 
+      <SettingsSection
+        title="Message navigation"
+        info="Sequential jumps across your own messages in the chat transcript."
+      >
+        <SettingsCard>
+          <SettingsSwitch
+            label="Jump widget (▲▼)"
+            hint={web ? "▲▼ pad in the bottom-left corner of the chat: jump to your previous / next message. Hotkeys: Mod+Alt+Up / Mod+Alt+Down." : "Web/desktop only"}
+            value={settings.jumpWidget}
+            disabled={!web}
+            onValueChange={(jumpWidget) => update({ jumpWidget })}
+          />
+        </SettingsCard>
+      </SettingsSection>
+
       <SettingsSection title="Reset">
         <SettingsCard>
           <SettingsAction

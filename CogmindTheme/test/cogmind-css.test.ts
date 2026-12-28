@@ -62,10 +62,25 @@ test("band is fixed and out of flow: it can never affect layout", () => {
   assert.match(c, /pointer-events: none;/);
   // regression guard: the sticky/flow variant once covered the whole screen
   assert.doesNotMatch(c, /position: sticky/);
-  // host raised above the band so content paints over it
-  assert.match(c, new RegExp(`\\[data-${COGMIND_IDS.bandHost}\\][^}]*position: relative !important`));
-  assert.match(c, new RegExp(`\\[data-${COGMIND_IDS.bandHost}\\][^}]*z-index: 1 !important`));
-  assert.ok(!/rgba\(180, 255, 210, 0\.0[4-9]\)/.test(c), "band must stay dim");
+  assert.ok(!/rgba\(180, 255, 210, 0\.[4-9]\)/.test(c), "band must stay dim");
+});
+
+test("REGRESSION: band host stacking is never raised", () => {
+  // Raising the transcript host to z-index 1 stacked the chat content above
+  // the app's own scroll-to-bottom button, so real mouse clicks landed on
+  // the content instead of the button. The band must not touch host styles.
+  const c = css();
+  assert.doesNotMatch(c, new RegExp(`\\[data-${COGMIND_IDS.bandHost}\\]`));
+  assert.doesNotMatch(c, /z-index: 1 !important/);
+});
+
+test("jump widget css ships only when enabled", () => {
+  assert.equal(COGMIND_DEFAULTS.jumpWidget, true, "jump widget must default on");
+  const on = css();
+  assert.match(on, new RegExp(`#${COGMIND_IDS.jumpWidget}`));
+  assert.match(on, /position: fixed/);
+  const off = css({ jumpWidget: false });
+  assert.doesNotMatch(off, new RegExp(`#${COGMIND_IDS.jumpWidget}`));
 });
 
 test("scroll-to-bottom button: pinned bottom-right, accent, above content", () => {

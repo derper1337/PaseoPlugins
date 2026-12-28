@@ -13,6 +13,8 @@ export interface CogmindSettings {
   font: boolean;
   /** Kill every rounded corner. */
   squareCorners: boolean;
+  /** Bottom-left ▲▼ widget that jumps between the user's own messages. */
+  jumpWidget: boolean;
 }
 
 export const COGMIND_DEFAULTS: CogmindSettings = {
@@ -22,6 +24,7 @@ export const COGMIND_DEFAULTS: CogmindSettings = {
   glow: true,
   font: true,
   squareCorners: true,
+  jumpWidget: true,
 };
 
 export const COGMIND_IDS = {
@@ -33,6 +36,7 @@ export const COGMIND_IDS = {
   scrollBtn: "cogmind-crt-scrollbtn",
   spinner: "cogmind-crt-spinner",
   label: "cogmind-crt-label",
+  jumpWidget: "cogmind-jump-widget",
 } as const;
 
 /** Colors shared between the theme palette and generated CSS. */
@@ -118,15 +122,13 @@ export function buildCogmindCss(settings: CogmindSettings): string {
 
   if (settings.crt) {
     // The rolling band is a body-level FIXED element sized to its target
-    // container, and the container is raised above it. Zero layout impact:
-    // the band never participates in flow, content keeps its exact size and
-    // position, and the band shows through the container's transparent
-    // backdrop under its content.
+    // container. It carries pointer-events: none and deliberately does NOT
+    // touch the stacking of its host: an earlier revision raised hosts to
+    // z-index 1, which stacked the chat transcript above the app's own
+    // scroll-to-bottom button and made it unclickable. The band now simply
+    // paints over transparent areas at ~2-3.5% alpha; explicit z-index
+    // contexts (modals, menus) still paint above it.
     parts.push(`
-[data-${COGMIND_IDS.bandHost}] {
-  position: relative !important;
-  z-index: 1 !important;
-}
 [data-${COGMIND_IDS.band}] {
   position: fixed;
   display: block;
@@ -180,6 +182,45 @@ export function buildCogmindCss(settings: CogmindSettings): string {
   50% { opacity: 1; }
 }`);
     }
+  }
+
+  // Message jump widget: a compact ▲▼ pad pinned to the bottom-left corner
+  // of the chat transcript pane. Geometry (left/top) is applied by JS from
+  // the live transcript rect; the CSS here only defines the look.
+  if (settings.jumpWidget) {
+    parts.push(`
+#${COGMIND_IDS.jumpWidget} {
+  position: fixed;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  z-index: 2147483640;
+}
+#${COGMIND_IDS.jumpWidget} button {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid ${COGMIND_COLORS.border};
+  color: ${COGMIND_COLORS.accent};
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(84, 255, 120, 0.25);
+}
+#${COGMIND_IDS.jumpWidget} button:hover {
+  background: ${COGMIND_COLORS.scrollBtnBg};
+  color: ${COGMIND_COLORS.scrollBtnText};
+}
+#${COGMIND_IDS.jumpWidget} button:active {
+  background: ${COGMIND_COLORS.accent};
+  color: #000000;
+}
+#${COGMIND_IDS.jumpWidget} button svg {
+  stroke: currentColor;
+}`);
   }
 
   if (settings.crt && settings.glow) {
