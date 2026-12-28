@@ -147,6 +147,17 @@ export function usePaseo() {
   return {
     workspaces: {
       ref: (workspace: any) => ({
+        archive: async () => {
+          const key = typeof workspace === "string" ? workspace : workspace.key;
+          const item = store.workspaces.find((candidate) => candidate.ref.key === key);
+          if (!item) throw new Error(`unknown workspace ${key}`);
+          if (item.name.startsWith("fs-tree")) return { archivedAt: null, error: "Blocked by test warning" };
+          store.workspaces = store.workspaces.filter((w) => w !== item);
+          store.agents = store.agents.filter((a) => a.workspace.key !== key);
+          __log(`archived ${item.name}`);
+          emit();
+          return { archivedAt: new Date().toISOString() };
+        },
         setMetadata: async (patch: Record<string, unknown>) => {
           const key = typeof workspace === "string" ? workspace : workspace.key;
           const item = store.workspaces.find((candidate) => candidate.ref.key === key);

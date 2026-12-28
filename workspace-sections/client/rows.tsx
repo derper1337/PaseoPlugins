@@ -1,9 +1,10 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
   useAgent,
   useAgents,
+  usePaseo,
   useProject,
   useProjects,
   useWorkspace,
@@ -148,9 +149,30 @@ export function WorkspaceRow({
   const workspace = useWorkspace(reference);
   const agents = useAgents({ where: (agent) => agent.workspace.key === reference.key });
   const agent = useAgent(agents[0] ?? null);
+  const paseo = usePaseo();
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const open = useCallback(
     () => view.navigation.openWorkspace(reference),
     [view.navigation, reference],
+  );
+  // Middle-click: archive the session's workspace. Running sessions are left alone so a stray
+  // click never kills live work. A blocked archive (warnings) surfaces its message under the row.
+  const onAuxClick = useCallback(
+    (event: { nativeEvent: { button?: number } }) => {
+      if (event.nativeEvent.button !== 1) return;
+      if (agent?.status === "running" || agent?.status === "initializing") return;
+      setArchiveError(null);
+      void paseo.workspaces
+        .ref(reference)
+        .archive()
+        .then((result: { archivedAt: string | null; error?: string | null }) => {
+          if (result.archivedAt == null) setArchiveError(result.error ?? "Archive blocked");
+        })
+        .catch((error: unknown) => {
+          setArchiveError(error instanceof Error ? error.message : String(error));
+        });
+    },
+    [agent?.status, paseo, reference],
   );
   const label = workspace?.title ?? workspace?.name ?? reference.id;
   const theme = view.theme;
@@ -173,6 +195,9 @@ export function WorkspaceRow({
       flexDirection: "row" as const,
       alignItems: "center" as const,
       borderRadius: 6,
+      flexGrow: 1,
+      flexBasis: "auto" as const,
+      alignSelf: "stretch" as const,
     }),
     [],
   );
@@ -181,10 +206,11 @@ export function WorkspaceRow({
   return (
     <View
       {...handleProps}
+      {...({ onAuxClick } as object)}
       testID={`ws-${reference.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Open ${label}`}
-      style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 }}
+      style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1, flexGrow: 1 }}
     >
       <Pressable
         style={(state: { pressed: boolean; hovered?: boolean }) => [
@@ -208,6 +234,11 @@ export function WorkspaceRow({
           {label}
         </Text>
       </Pressable>
+      {archiveError ? (
+        <Text numberOfLines={2} style={{ color: theme.colors.statusDanger, fontSize: 11, flex: 1 }}>
+          {archiveError}
+        </Text>
+      ) : null}
     </View>
   );
 }

@@ -35671,6 +35671,17 @@
     return {
       workspaces: {
         ref: (workspace) => ({
+          archive: async () => {
+            const key = typeof workspace === "string" ? workspace : workspace.key;
+            const item = store.workspaces.find((candidate) => candidate.ref.key === key);
+            if (!item) throw new Error(`unknown workspace ${key}`);
+            if (item.name.startsWith("fs-tree")) return { archivedAt: null, error: "Blocked by test warning" };
+            store.workspaces = store.workspaces.filter((w) => w !== item);
+            store.agents = store.agents.filter((a) => a.workspace.key !== key);
+            __log(`archived ${item.name}`);
+            emit();
+            return { archivedAt: (/* @__PURE__ */ new Date()).toISOString() };
+          },
           setMetadata: async (patch) => {
             const key = typeof workspace === "string" ? workspace : workspace.key;
             const item = store.workspaces.find((candidate) => candidate.ref.key === key);
@@ -55751,13 +55762,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var UNREAD_SUCCESS_COLOR = "#35e07a";
   var READ_PROBLEM_COLOR = "#8a3a3a";
   var READ_COLOR = "#3a3a3a";
-  function useLoop(build, duration3) {
+  function useLoop(build, _duration) {
     const value = (0, import_react32.useRef)(new Animated_default2.Value(0)).current;
+    const buildRef = (0, import_react32.useRef)(build);
+    buildRef.current = build;
     (0, import_react32.useEffect)(() => {
-      const animation = build(value);
+      const animation = buildRef.current(value);
       animation.start();
       return () => animation.stop();
-    }, [build, duration3, value]);
+    }, [value]);
     return value;
   }
   function ChaseSquares({ color, size = MARKER_SIZE }) {
@@ -55966,9 +55979,24 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const workspace = useWorkspace(reference);
     const agents = useAgents({ where: (agent2) => agent2.workspace.key === reference.key });
     const agent = useAgent(agents[0] ?? null);
+    const paseo = usePaseo();
+    const [archiveError, setArchiveError] = (0, import_react33.useState)(null);
     const open2 = (0, import_react33.useCallback)(
       () => view.navigation.openWorkspace(reference),
       [view.navigation, reference]
+    );
+    const onAuxClick = (0, import_react33.useCallback)(
+      (event2) => {
+        if (event2.nativeEvent.button !== 1) return;
+        if (agent?.status === "running" || agent?.status === "initializing") return;
+        setArchiveError(null);
+        void paseo.workspaces.ref(reference).archive().then((result) => {
+          if (result.archivedAt == null) setArchiveError(result.error ?? "Archive blocked");
+        }).catch((error62) => {
+          setArchiveError(error62 instanceof Error ? error62.message : String(error62));
+        });
+      },
+      [agent?.status, paseo, reference]
     );
     const label = workspace?.title ?? workspace?.name ?? reference.id;
     const theme2 = view.theme;
@@ -55990,36 +56018,43 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         paddingRight: 12,
         flexDirection: "row",
         alignItems: "center",
-        borderRadius: 6
+        borderRadius: 6,
+        flexGrow: 1,
+        flexBasis: "auto",
+        alignSelf: "stretch"
       }),
       []
     );
     if (!workspace) return null;
     const active = view.active.workspace?.key === reference.key;
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
       View,
       {
         ...handleProps,
+        ...{ onAuxClick },
         testID: `ws-${reference.id}`,
         accessibilityRole: "button",
         accessibilityLabel: `Open ${label}`,
-        style: { flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 },
-        children: /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
-          MemoedPressable,
-          {
-            style: (state) => [
-              row,
-              {
-                backgroundColor: active ? theme2.colors.surface2 : state.hovered === true ? theme2.colors.surface1 : "transparent",
-                cursor: "pointer"
-              }
-            ],
-            children: [
-              agent ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentStatusDot, { agent, theme: theme2 }) : workspace.indicator ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(StatusDot, { indicator: workspace.indicator, theme: theme2 }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 1, style, children: label })
-            ]
-          }
-        )
+        style: { flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1, flexGrow: 1 },
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
+            MemoedPressable,
+            {
+              style: (state) => [
+                row,
+                {
+                  backgroundColor: active ? theme2.colors.surface2 : state.hovered === true ? theme2.colors.surface1 : "transparent",
+                  cursor: "pointer"
+                }
+              ],
+              children: [
+                agent ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentStatusDot, { agent, theme: theme2 }) : workspace.indicator ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(StatusDot, { indicator: workspace.indicator, theme: theme2 }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 1, style, children: label })
+              ]
+            }
+          ),
+          archiveError ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 2, style: { color: theme2.colors.statusDanger, fontSize: 11, flex: 1 }, children: archiveError }) : null
+        ]
       }
     );
   }

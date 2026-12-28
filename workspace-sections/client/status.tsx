@@ -26,13 +26,20 @@ export const READ_PROBLEM_COLOR = "#8a3a3a";
 /** Read: a grey just one step above the dark sidebar surface. */
 export const READ_COLOR = "#3a3a3a";
 
-function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, duration: number) {
+/**
+ * Run one looping animation for the lifetime of the component. The build function is read
+ * through a ref so re-renders never restart the loop (a new inline closure each render would
+ * otherwise churn the effect and call stop()/start() on every parent update).
+ */
+function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, _duration: number) {
   const value = useRef(new Animated.Value(0)).current;
+  const buildRef = useRef(build);
+  buildRef.current = build;
   useEffect(() => {
-    const animation = build(value);
+    const animation = buildRef.current(value);
     animation.start();
     return () => animation.stop();
-  }, [build, duration, value]);
+  }, [value]);
   return value;
 }
 
