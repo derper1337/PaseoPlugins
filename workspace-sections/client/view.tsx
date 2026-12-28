@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Animated, Pressable, ScrollView, Text, View } from "react-native";
-import { Icon } from "@getpaseo/plugin/client/ui";
 import {
   usePaseo,
   useSettings,
@@ -384,7 +383,6 @@ export function SectionsView(view: PluginSidebarViewProps) {
               opacity: 0.95,
             }}
           >
-            <Icon name="GripVertical" size={12} color={view.theme.colors.foregroundMuted} />
             <Text numberOfLines={1} style={{ color: view.theme.colors.foreground, fontSize: 12 }}>
               {controller.drag.payload.label}
             </Text>

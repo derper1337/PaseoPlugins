@@ -6,6 +6,7 @@ import { runQuery } from "./query";
 export type LogEntry = string;
 
 const listeners = new Set<() => void>();
+let snapshotCache: Store | null = null;
 function emit() {
   snapshotCache = null;
   for (const listener of listeners) listener();

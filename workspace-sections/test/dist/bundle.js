@@ -35515,42 +35515,8 @@
   // client/view.tsx
   var import_react35 = __toESM(require_react());
 
-  // test/mock-ui.tsx
-  var import_react29 = __toESM(require_react());
-  var import_jsx_runtime20 = __toESM(require_jsx_runtime());
-  function Icon({ name, size = 14, color = "#888" }) {
-    const glyph = {
-      ChevronRight: "\u25B8",
-      ChevronDown: "\u25BE",
-      GripVertical: "\u283F",
-      TriangleAlert: "\u26A0"
-    };
-    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: size ?? 12, color, width: size + 2, textAlign: "center" }, children: glyph[name] ?? "\u25C7" });
-  }
-  function ProjectIcon({ project, displayName }) {
-    const letter = (displayName ?? project?.id ?? "?").slice(0, 1).toUpperCase();
-    const [hue] = (0, import_react29.useState)(
-      Array.from(String(project?.id ?? "x")).reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 360
-    );
-    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
-      View,
-      {
-        style: {
-          width: 13,
-          height: 13,
-          borderRadius: 3,
-          backgroundColor: `hsl(${hue} 30% 45%)`,
-          alignItems: "center",
-          justifyContent: "center",
-          marginRight: 2
-        },
-        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: 9, color: "#fff" }, children: letter })
-      }
-    );
-  }
-
   // test/mock-client.tsx
-  var import_react30 = __toESM(require_react());
+  var import_react29 = __toESM(require_react());
 
   // test/query.ts
   function runQuery(items, query) {
@@ -35585,6 +35551,7 @@
 
   // test/mock-client.tsx
   var listeners2 = /* @__PURE__ */ new Set();
+  var snapshotCache = null;
   function emit() {
     snapshotCache = null;
     for (const listener of listeners2) listener();
@@ -35667,7 +35634,7 @@
     return store;
   }
   function useSettings(_definition) {
-    const snapshot = (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+    const snapshot = (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     return {
       status: "ready",
       values: { sections: snapshot.sections, collapsed: snapshot.collapsed },
@@ -35706,10 +35673,10 @@
     };
   }
   function useWorkspaces(query) {
-    return (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot), runQuery(store.workspaces, query);
+    return (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot), runQuery(store.workspaces, query);
   }
   function useAgents(query) {
-    return (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot), runQuery(store.agents, query);
+    return (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot), runQuery(store.agents, query);
   }
   var cache5 = /* @__PURE__ */ new Map();
   function cached(ref2, extract) {
@@ -35718,21 +35685,21 @@
     return cache5.get(`v:${key}`);
   }
   function useWorkspace(reference) {
-    (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+    (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     const key = typeof reference === "string" ? reference : reference?.key;
     return cached(reference, () => store.workspaces.find((w) => w.ref.key === key) ?? null);
   }
   function useAgent(reference) {
-    (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+    (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     const key = typeof reference === "string" ? reference : reference?.key;
     return cached(reference, () => store.agents.find((a) => a.ref.key === key) ?? null);
   }
   function useProjects(_query) {
-    (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+    (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     return Object.keys(projectNames).map((id2) => ref("project", id2));
   }
   function useProject(reference) {
-    (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
+    (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     const key = typeof reference === "string" ? reference : reference?.key;
     return cached(reference, () => ({ ref: reference, displayName: projectNames[key.split(":")[1]] ?? key }));
   }
@@ -55460,7 +55427,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v10";
+  var BUILD = "v11";
   var SECTION_METADATA_KEY = "workspaceSection";
   var UNSORTED_KEY = "__unsorted";
   var sectionSchema = external_exports.object({
@@ -55482,6 +55449,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 
   // client/rows.tsx
   var import_react33 = __toESM(require_react());
+
+  // test/mock-ui.tsx
+  var import_react30 = __toESM(require_react());
+  var import_jsx_runtime20 = __toESM(require_jsx_runtime());
+  function Icon({ name, size = 14, color = "#888" }) {
+    const glyph = {
+      ChevronRight: "\u25B8",
+      ChevronDown: "\u25BE",
+      GripVertical: "\u283F",
+      TriangleAlert: "\u26A0"
+    };
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: size ?? 12, color, width: size + 2, textAlign: "center" }, children: glyph[name] ?? "\u25C7" });
+  }
+  function ProjectIcon({ project, displayName }) {
+    const letter = (displayName ?? project?.id ?? "?").slice(0, 1).toUpperCase();
+    const [hue] = (0, import_react30.useState)(
+      Array.from(String(project?.id ?? "x")).reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 360
+    );
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+      View,
+      {
+        style: {
+          width: 13,
+          height: 13,
+          borderRadius: 3,
+          backgroundColor: `hsl(${hue} 30% 45%)`,
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: 2
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: 9, color: "#fff" }, children: letter })
+      }
+    );
+  }
 
   // client/drag.tsx
   var import_react31 = __toESM(require_react());
@@ -55881,33 +55882,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       }
     );
   }
-  function Grip({
-    controller,
-    payload,
-    disabled,
-    view
-  }) {
-    const handleProps = controller.ownHandles(payload, { disabled });
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-      View,
-      {
-        ...handleProps,
-        style: {
-          paddingHorizontal: 5,
-          paddingVertical: 7,
-          opacity: 0.35,
-          cursor: "pointer"
-        },
-        children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Icon, { name: "GripVertical", size: 12, color: view.theme.colors.foregroundMuted })
-      }
-    );
-  }
   function WorkspaceRow({
     reference,
     view,
     controller
   }) {
     const workspace = useWorkspace(reference);
+    const agents = useAgents({ where: (agent2) => agent2.workspace.key === reference.key });
+    const agent = useAgent(agents[0] ?? null);
     const open2 = (0, import_react33.useCallback)(
       () => view.navigation.openWorkspace(reference),
       [view.navigation, reference]
@@ -55915,24 +55897,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const label = workspace?.title ?? workspace?.name ?? reference.id;
     const theme2 = view.theme;
     const style = (0, import_react33.useMemo)(
-      () => ({ color: theme2.colors.foreground, fontSize: 12, lineHeight: 16 }),
+      () => ({ color: theme2.colors.foreground, fontSize: 12, lineHeight: 16, flex: 1 }),
       [theme2]
     );
     const payload = (0, import_react33.useMemo)(
       () => ({ kind: "workspace", ref: reference, label }),
       [reference, label]
     );
-    const handleProps = controller.ownHandles(payload, {
-      disabled: view.layout.compact,
-      onTap: open2
-    });
+    const handleProps = controller.ownHandles(payload, { disabled: view.layout.compact, onTap: open2 });
     const dragging = controller.drag?.active && samePayload(payload, controller.drag.payload);
     const row = (0, import_react33.useMemo)(
       () => ({
         minHeight: 28,
         paddingVertical: 4,
-        paddingLeft: 12,
-        paddingRight: 2,
+        paddingHorizontal: 12,
         flexDirection: "row",
         alignItems: "center",
         borderRadius: 6
@@ -55941,77 +55919,30 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     );
     if (!workspace) return null;
     const active = view.active.workspace?.key === reference.key;
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(View, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
-        View,
-        {
-          ...handleProps,
-          accessibilityRole: "button",
-          accessibilityLabel: `Open ${label}`,
-          style: { flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 },
-          children: [
-            /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
-              MemoedPressable,
-              {
-                style: (state) => [
-                  row,
-                  {
-                    backgroundColor: active ? theme2.colors.surface2 : state.hovered === true ? theme2.colors.surface1 : "transparent",
-                    cursor: "pointer"
-                  }
-                ],
-                children: [
-                  workspace.indicator ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(StatusDot, { indicator: workspace.indicator, theme: theme2 }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 1, style, children: label })
-                ]
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Grip, { controller, payload, disabled: view.layout.compact, view })
-          ]
-        }
-      ),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentRows, { reference, view })
-    ] });
-  }
-  function AgentRows({
-    reference,
-    view
-  }) {
-    const agents = useAgents({
-      where: (agent) => agent.workspace.key === reference.key,
-      orderBy: ["lastActivityAt", "desc"]
-    });
-    if (agents.length === 0) return null;
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(import_jsx_runtime23.Fragment, { children: agents.map((agentRef) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentRow, { reference: agentRef, view }, agentRef.key)) });
-  }
-  function AgentRow({ reference, view }) {
-    const agent = useAgent(reference);
-    const open2 = (0, import_react33.useCallback)(() => view.navigation.openAgent(reference), [view.navigation, reference]);
-    const theme2 = view.theme;
-    if (!agent) return null;
-    const active = view.active.agent?.key === reference.key;
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
-      MemoedPressable,
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+      View,
       {
-        testID: `agent-${reference.id}`,
+        ...handleProps,
+        testID: `ws-${reference.id}`,
         accessibilityRole: "button",
-        accessibilityLabel: `Open agent ${agent.title ?? agent.model ?? agent.provider.split("/").pop()}`,
-        onPress: open2,
-        style: (state) => ({
-          minHeight: 24,
-          flexDirection: "row",
-          alignItems: "center",
-          paddingLeft: 30,
-          paddingRight: 12,
-          paddingVertical: 3,
-          borderRadius: 6,
-          backgroundColor: active ? theme2.colors.surface2 : state.pressed || state.hovered === true ? theme2.colors.surface1 : "transparent",
-          cursor: "pointer"
-        }),
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentStatusDot, { agent, theme: theme2 }),
-          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 1, style: { color: theme2.colors.foreground, fontSize: 12 }, children: agent.title ?? agent.model ?? agent.provider.split("/").pop() })
-        ]
+        accessibilityLabel: `Open ${label}`,
+        style: { flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 },
+        children: /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
+          MemoedPressable,
+          {
+            style: (state) => [
+              row,
+              {
+                backgroundColor: active ? theme2.colors.surface2 : state.hovered === true ? theme2.colors.surface1 : "transparent",
+                cursor: "pointer"
+              }
+            ],
+            children: [
+              agent ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(AgentStatusDot, { agent, theme: theme2 }) : workspace.indicator ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(StatusDot, { indicator: workspace.indicator, theme: theme2 }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Text, { numberOfLines: 1, style, children: label })
+            ]
+          }
+        )
       }
     );
   }
@@ -56431,7 +56362,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             top: ghostTop,
             zIndex: 20
           },
-          children: /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
+          children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
             View,
             {
               style: {
@@ -56446,10 +56377,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 paddingHorizontal: 10,
                 opacity: 0.95
               },
-              children: [
-                /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Icon, { name: "GripVertical", size: 12, color: view.theme.colors.foregroundMuted }),
-                /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Text, { numberOfLines: 1, style: { color: view.theme.colors.foreground, fontSize: 12 }, children: controller.drag.payload.label })
-              ]
+              children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Text, { numberOfLines: 1, style: { color: view.theme.colors.foreground, fontSize: 12 }, children: controller.drag.payload.label })
             }
           )
         }
