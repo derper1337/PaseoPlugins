@@ -77,21 +77,15 @@ export function DividerHeader({
   const counter = useMemo(() => ({ color: theme.colors.foregroundMuted, fontSize: 11 }), [theme]);
   const content = (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Toggle section ${title}`}
-      onPress={onToggle}
-      style={(state: { pressed: boolean; hovered?: boolean }) => {
-        const hovered = state.hovered === true;
-        return ({
-          flexDirection: "row",
-          alignItems: "center",
-          paddingVertical: 2,
-          borderRadius: 6,
-          backgroundColor: state.pressed || hovered ? theme.colors.surface1 : "transparent",
-          cursor: "pointer" as const,
-          opacity: dragging ? 0.5 : 1,
-        });
-      }}
+      style={(state: { pressed: boolean; hovered?: boolean }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        paddingVertical: 2,
+        borderRadius: 6,
+        backgroundColor: state.hovered === true ? theme.colors.surface1 : "transparent",
+        cursor: "pointer" as const,
+        opacity: dragging ? 0.5 : 1,
+      })}
     >
       <View style={line} />
       <View style={caption}>
@@ -110,10 +104,16 @@ export function DividerHeader({
     </Pressable>
   );
   const handleProps = dragPayload
-    ? controller.handles(dragPayload, { disabled: view.layout.compact })
+    ? controller.ownHandles(dragPayload, { disabled: view.layout.compact, onTap: onToggle })
     : undefined;
   const body = handleProps ? (
-    <View {...handleProps} style={{ cursor: "pointer" as const }}>
+    <View
+      {...handleProps}
+      testID={`divider-${title.replace(/\s+/g, "-")}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Toggle section ${title}`}
+      style={{ cursor: "pointer" as const }}
+    >
       {content}
     </View>
   ) : (
@@ -270,8 +270,9 @@ function AgentRow({ reference, view }: { reference: AgentRef; view: PluginSideba
   const active = view.active.agent?.key === reference.key;
   return (
     <Pressable
+      testID={`agent-${reference.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`Open agent ${agent.title ?? agent.provider}`}
+      accessibilityLabel={`Open agent ${agent.title ?? agent.model ?? agent.provider.split("/").pop()}`}
       onPress={open}
       style={(state: { pressed: boolean; hovered?: boolean }) => ({
         minHeight: 24,
@@ -291,7 +292,7 @@ function AgentRow({ reference, view }: { reference: AgentRef; view: PluginSideba
     >
       <AgentStatusDot agent={agent} theme={theme} />
       <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 12 }}>
-        {agent.title ?? agent.provider}
+        {agent.title ?? agent.model ?? agent.provider.split("/").pop()}
       </Text>
     </Pressable>
   );

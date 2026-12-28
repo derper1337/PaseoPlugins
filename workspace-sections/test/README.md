@@ -1,4 +1,14 @@
-# Тестовый стенд (в работе)
+# Тестовый стенд
+
+СТАТУС: работает. Стенд собран и гонялся в браузере Paseo (tab via browser_new_tab),
+регрессионные проверки drag&drop/рендера пройдены 2026-12-28. Перезапуск:
+
+    node test/build.mjs
+    python3 -m http.server 8123 -d test   # http://127.0.0.1:8123/
+
+Симуляция драга — MouseEvent (mousedown на строке / mousemove на document / mouseup),
+НЕ PointerEvent: RNW 0.22 ResponderSystem слушает только mouse/touch.
+window.__dragDebug = true в index.html включает трейс колбэков (window.__dbg).
 
 Цель: браузерный стенд, где SectionsView рендерится с моками и фикстурами (копия данных
 демона), чтобы проверять рендер (вложенные сессии агентов) и drag&drop мышью без

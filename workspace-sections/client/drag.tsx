@@ -29,17 +29,6 @@ export type DropDropHandler = (
   target: { key: string; info: DropTargetInfo; half: "before" | "after" },
 ) => void;
 
-interface HandleProps {
-  onStartShouldSetResponderCapture: (event: GestureResponderEvent) => boolean;
-  onTouchStart: (event: GestureResponderEvent) => void;
-  onMoveShouldSetResponder: (event: GestureResponderEvent) => boolean;
-  onResponderGrant: (event: GestureResponderEvent) => void;
-  onResponderMove: (event: GestureResponderEvent) => void;
-  onResponderRelease: (event: GestureResponderEvent) => void;
-  onResponderTerminate: (event: GestureResponderEvent) => void;
-  onResponderTerminationRequest: () => boolean;
-}
-
 export interface OwnHandleProps {
   onStartShouldSetResponderCapture: (event: GestureResponderEvent) => boolean;
   onResponderGrant: (event: GestureResponderEvent) => void;
@@ -69,13 +58,18 @@ export interface DragController {
   activeDrop: ActiveDrop | null;
   /** Absolute page Y of the pointer, updated while a drag is in progress. */
   pointerY: Animated.Value;
-  handles(payload: DragPayload, opts?: { disabled?: boolean }): HandleProps;
 }
 
 /** Pixels of pointer travel before a press turns into a drag. */
 const CLAIM_DISTANCE = 4;
 
 export function useDragController(onDrop: DropDropHandler): DragController {
+  const dbg = (tag: string) => {
+    const host = globalThis as { __dragDebug?: boolean; __dbg?: string[] };
+    if (host.__dragDebug) {
+      host.__dbg = (host.__dbg || []).concat(tag);
+    }
+  };
   const zonesRef = useRef(
     new Map<
       string,
@@ -102,7 +96,17 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     for (const [key, zone] of zonesRef.current) {
       const node = zone.getRef();
       if (!node) continue;
-      node.measureInWindow((_x, y, _width, h) => rectsRef.current.set(key, { y, h }));
+      // On web the host node exposes getBoundingClientRect and RNW's measureInWindow is
+      // async (setTimeout 0), which would leave the cache empty for the whole drag.
+      const syncNode = node as unknown as {
+        getBoundingClientRect?: () => { top: number; height: number };
+      };
+      if (typeof syncNode.getBoundingClientRect === "function") {
+        const rect = syncNode.getBoundingClientRect();
+        rectsRef.current.set(key, { y: rect.top, h: rect.height });
+      } else {
+        node.measureInWindow((_x, y, _width, h) => rectsRef.current.set(key, { y, h }));
+      }
     }
   }, []);
 
@@ -143,13 +147,19 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   const ownHandles = useCallback<DragController["ownHandles"]>((payload, opts) => {
     let grant: { x: number; y: number; t: number } | null = null;
     return {
-      onStartShouldSetResponderCapture: () => !opts?.disabled,
+      onStartShouldSetResponderCapture: () => {
+        const want = !opts?.disabled;
+        dbg(`ownCapture:${payload.kind}:${want}`);
+        return want;
+      },
       onResponderGrant: (event) => {
+        dbg("ownGrant");
         grant = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, t: Date.now() };
         pointerRef.current = event.nativeEvent.pageY;
         pointerY.setValue(event.nativeEvent.pageY);
       },
       onResponderMove: (event) => {
+        dbg("ownMove");
         pointerRef.current = event.nativeEvent.pageY;
         pointerY.setValue(event.nativeEvent.pageY);
         if (opts?.disabled) return;
@@ -164,6 +174,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
           }
         }
         if (dragRef.current) {
+          if (rectsRef.current.size === 0) measureAll();
           const next = hitTest();
           setActiveDrop((prev) =>
             prev?.key === next?.key && prev?.half === next?.half ? prev : next,
@@ -171,6 +182,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
         }
       },
       onResponderRelease: (event) => {
+        dbg(`ownRelease:active=${!!dragRef.current?.active}`);
         const current = dragRef.current;
         const start = grant;
         const target = current?.active ? hitTest() : null;
@@ -195,58 +207,6 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     };
   }, [hitTest, measureAll, pointerY, reset]);
 
-  const handles = useCallback<DragController["handles"]>((payload, opts) => {
-    let lastMove = { x: 0, y: 0 };
-    return {
-      onStartShouldSetResponderCapture: (event) => {
-        startRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-        return false;
-      },
-      onTouchStart: (event) => {
-        startRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-      },
-      onMoveShouldSetResponder: (event) => {
-        if (opts?.disabled || dragRef.current) return false;
-        lastMove = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-        const start = startRef.current;
-        if (!start) return false;
-        return Math.hypot(lastMove.x - start.x, lastMove.y - start.y) > CLAIM_DISTANCE;
-      },
-      onResponderGrant: (event) => {
-        if (dragRef.current) return;
-        pointerRef.current = event.nativeEvent.pageY;
-        pointerY.setValue(event.nativeEvent.pageY);
-        dragRef.current = { payload, active: true };
-        setDrag({ payload, active: true });
-        measureAll();
-      },
-      onResponderMove: (event) => {
-        if (!dragRef.current) return;
-        pointerRef.current = event.nativeEvent.pageY;
-        pointerY.setValue(event.nativeEvent.pageY);
-        const next = hitTest();
-        setActiveDrop((prev) =>
-          prev?.key === next?.key && prev?.half === next?.half ? prev : next,
-        );
-      },
-      onResponderRelease: () => {
-        const current = dragRef.current;
-        const target = current?.active ? hitTest() : null;
-        const zone = target ? zonesRef.current.get(target.key) : undefined;
-        reset();
-        if (current?.active && target && zone) {
-          onDropRef.current(current.payload, {
-            key: target.key,
-            info: zone.getInfo(),
-            half: target.half,
-          });
-        }
-      },
-      onResponderTerminate: reset,
-      onResponderTerminationRequest: () => false,
-    };
-  }, [hitTest, measureAll, pointerY, reset]);
-
   return {
     ownHandles,
     register,
@@ -255,7 +215,6 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     drag,
     activeDrop,
     pointerY,
-    handles,
   };
 }
 

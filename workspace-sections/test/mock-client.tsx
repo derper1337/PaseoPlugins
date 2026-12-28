@@ -7,6 +7,7 @@ export type LogEntry = string;
 
 const listeners = new Set<() => void>();
 function emit() {
+  snapshotCache = null;
   for (const listener of listeners) listener();
 }
 
@@ -84,6 +85,13 @@ const store: Store = {
 export function __getStore() {
   return store;
 }
+if (typeof globalThis !== "undefined") {
+  (globalThis as any).__wsStore = store;
+}
+export function __subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 export function __log(entry: LogEntry) {
   store.log = [entry, ...store.log].slice(0, 8);
   emit();
@@ -109,6 +117,7 @@ export function useSettings(_definition: unknown) {
     save: async (values: any) => {
       store.sections = values.sections;
       store.collapsed = values.collapsed;
+      __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;
     },

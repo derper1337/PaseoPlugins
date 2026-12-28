@@ -10,7 +10,7 @@ import {
   type PluginSidebarViewProps,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
+import { BUILD, SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, ProjectGroupHeading, Rows } from "./rows";
 import {
   DropZone,
@@ -347,6 +347,17 @@ export function SectionsView(view: PluginSidebarViewProps) {
         />
         {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
         {assign.error ? <Text style={style}>{assign.error.message}</Text> : null}
+        <Text
+          style={{
+            color: view.theme.colors.foregroundMuted,
+            fontSize: 10,
+            opacity: 0.5,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+          }}
+        >
+          workspace-sections {BUILD}
+        </Text>
       </ScrollView>
       {controller.drag?.active ? (
         <Animated.View

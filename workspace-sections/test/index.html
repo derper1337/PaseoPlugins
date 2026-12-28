@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #101010; }
+      pre#errorbox { color: #ff6b6b; white-space: pre-wrap; padding: 12px; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      function showErr(msg) {
+        let box = document.getElementById("errorbox");
+        if (!box) {
+          box = document.createElement("pre");
+          box.id = "errorbox";
+          document.body.appendChild(box);
+        }
+        box.textContent += msg + "\n";
+      }
+      window.__dragDebug = true;
+      window.__dbg = [];
+      window.__eventsCounts = {};
+      const origAEL = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (type, fn, opts) {
+        if (["mousedown", "mousemove", "mouseup"].includes(type) && this === document) {
+          const wrapped = function (e) {
+            window.__eventsCounts[type] = (window.__eventsCounts[type] || 0) + 1;
+            return fn.call(this, e);
+          };
+          window.__docListeners = window.__docListeners || {};
+          window.__docListeners[type] = true;
+          return origAEL.call(this, type, wrapped, opts);
+        }
+        return origAEL.call(this, type, fn, opts);
+      };
+      window.addEventListener("error", (e) => showErr("ERROR: " + (e.error && e.error.stack || e.message)));
+      window.addEventListener("unhandledrejection", (e) => showErr("REJECTION: " + (e.reason && e.reason.stack || e.reason)));
+    </script>
+    <script src="dist/bundle.js"></script>
+  </body>
+</html>
