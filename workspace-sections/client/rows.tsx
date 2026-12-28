@@ -5,10 +5,10 @@ import {
   useProject,
   useWorkspace,
   type PluginSidebarViewProps,
-  type WorkspaceIndicator,
   type WorkspaceRef,
   type ProjectRef,
 } from "@getpaseo/plugin/client";
+import type { WorkspaceIndicator } from "@getpaseo/plugin";
 import type { Section } from "../shared/layout";
 
 const rowStyle = {

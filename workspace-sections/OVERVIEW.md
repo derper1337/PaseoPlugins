@@ -1,29 +1,22 @@
-<!--
-OVERVIEW.md is required to list your plugin in the registry. Keep it beside
-paseo-plugin.json in your repository at the pinned commit and in your npm package.
-Replace this comment with useful facts before publishing.
+# Workspace sections
 
-This overview is for people choosing a plugin in Paseo, on the plugin page under
-its install command. README assumes a GitHub audience and includes technical
-details, installation instructions, and badges. Long, AI-generated READMEs leave
-people reading past that material to understand what the plugin does.
+Replaces the sidebar content with a "Workspaces + sections" view: the usual workspace list (pinned, project grouping, New workspace) plus custom named dividers.
 
-Write these parts in order, including only what helps someone decide to install:
+## How it works
 
-1. Describe what your plugin is and does in plain terms first.
-2. Explain how it works only when it is not obvious.
-3. Explain setup when needed: settings, accounts, tokens, providers, tools, or
-   other plugins. Include applicable daemon version and operating system
-   requirements. Setup guidance is allowed; installation instructions are not.
-4. Explain capabilities and settings worth understanding, what each option does,
-   what the plugin reads or sends and where, permissions, and known limits.
+- Select **Settings → Sidebar → Sidebar view → Workspaces + sections**.
+- Each divider has a title, an optional Lucide icon, a workspace count, and collapses on tap.
+- Inside a divider, workspaces keep the default grouping behavior: grouped by project, with project headings and "New workspace" actions. Workspaces without a project sit under "No project".
+- Workspaces that belong to no divider land in the collapsible "Unsorted" group; deleting a divider returns its workspaces there.
+- Long-press a workspace row in the sidebar to move it between dividers.
+- Open **Manage sections** (sidebar footer row or Command Center) to add, rename, retitle, give icons to, reorder, and delete dividers, and to assign workspaces with a picker.
 
-Length follows complexity; a theme needs one paragraph. Choose headings only
-when they help. Use sentence case and plain factual language, with no em dashes.
-Omit installation commands, badges, changelog, contributing or license sections,
-marketing, and unsupported claims. Avoid implementation filler such as empty
-cleanup functions, theme-token field lists, or lists of absent features.
+## Setup
 
-To translate the overview, add a whole copy beside this file named for the
-language, such as OVERVIEW.zh-CN.md. Readers in that language see it instead.
--->
+No accounts or external services. Requires Paseo 0.22.4 or newer. Enable the view once in Settings → Sidebar.
+
+## Capabilities and data
+
+- Divider layout (titles, icons, collapse state) is stored in a device-scoped plugin settings document and never leaves the machine.
+- Workspace → divider assignment is stored in each workspace's metadata on the daemon (`workspaceSection` key) and syncs with the workspace.
+- The plugin reads workspace, project, and host state through Paseo's public client APIs and writes only workspace metadata and its own settings.
