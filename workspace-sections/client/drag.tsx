@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Animated, View, type GestureResponderEvent } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 import type { WorkspaceRef } from "@getpaseo/plugin/client";
 
 export type DragPayload =
   | { kind: "workspace"; ref: WorkspaceRef; label: string }
   | { kind: "section"; sectionId: string; label: string };
+
+export type PayloadKind = DragPayload["kind"];
 
 export interface DropTargetInfo {
   kind: "section" | "unsorted";
@@ -38,7 +41,13 @@ interface HandleProps {
 }
 
 export interface DragController {
-  register(key: string, getRef: () => Measurable | null, getInfo: () => DropTargetInfo): void;
+  register(
+    key: string,
+    getRef: () => Measurable | null,
+    getInfo: () => DropTargetInfo,
+    accepts: PayloadKind | "any",
+    priority: number,
+  ): void;
   unregister(key: string): void;
   remeasure(): void;
   drag: { payload: DragPayload; active: boolean } | null;
@@ -48,11 +57,20 @@ export interface DragController {
   handles(payload: DragPayload, opts?: { disabled?: boolean }): HandleProps;
 }
 
-const CLAIM_DISTANCE = 8;
+/** Pixels of pointer travel before a press turns into a drag. */
+const CLAIM_DISTANCE = 4;
 
 export function useDragController(onDrop: DropDropHandler): DragController {
   const zonesRef = useRef(
-    new Map<string, { getRef: () => Measurable | null; getInfo: () => DropTargetInfo }>(),
+    new Map<
+      string,
+      {
+        getRef: () => Measurable | null;
+        getInfo: () => DropTargetInfo;
+        accepts: PayloadKind | "any";
+        priority: number;
+      }
+    >(),
   );
   const rectsRef = useRef(new Map<string, { y: number; h: number }>());
   const startRef = useRef<{ x: number; y: number } | null>(null);
@@ -74,12 +92,22 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   }, []);
 
   const hitTest = useCallback((): ActiveDrop | null => {
+    const kind = dragRef.current?.payload.kind;
+    if (!kind) return null;
+    let best: ActiveDrop | null = null;
+    let bestPriority = Number.POSITIVE_INFINITY;
     for (const [key, rect] of rectsRef.current) {
-      if (pointerRef.current >= rect.y && pointerRef.current <= rect.y + rect.h) {
-        return { key, half: pointerRef.current < rect.y + rect.h / 2 ? "before" : "after" };
+      const zone = zonesRef.current.get(key);
+      if (!zone) continue;
+      if (zone.accepts !== "any" && zone.accepts !== kind) continue;
+      const pointer = pointerRef.current;
+      if (pointer < rect.y || pointer > rect.y + rect.h) continue;
+      if (zone.priority < bestPriority) {
+        bestPriority = zone.priority;
+        best = { key, half: pointer < rect.y + rect.h / 2 ? "before" : "after" };
       }
     }
-    return null;
+    return best;
   }, []);
 
   const reset = useCallback(() => {
@@ -89,8 +117,8 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     setActiveDrop(null);
   }, []);
 
-  const register = useCallback<DragController["register"]>((key, getRef, getInfo) => {
-    zonesRef.current.set(key, { getRef, getInfo });
+  const register = useCallback<DragController["register"]>((key, getRef, getInfo, accepts, priority) => {
+    zonesRef.current.set(key, { getRef, getInfo, accepts, priority });
   }, []);
   const unregister = useCallback<DragController["unregister"]>((key) => {
     zonesRef.current.delete(key);
@@ -98,11 +126,6 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   }, []);
 
   const handles = useCallback<DragController["handles"]>((payload, opts) => {
-    const distance = () => {
-      const start = startRef.current;
-      if (!start) return 0;
-      return Math.hypot(lastMove.x - start.x, lastMove.y - start.y);
-    };
     let lastMove = { x: 0, y: 0 };
     return {
       onStartShouldSetResponderCapture: (event) => {
@@ -115,8 +138,9 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       onMoveShouldSetResponder: (event) => {
         if (opts?.disabled || dragRef.current) return false;
         lastMove = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-        if (!startRef.current) return false;
-        return distance() > CLAIM_DISTANCE;
+        const start = startRef.current;
+        if (!start) return false;
+        return Math.hypot(lastMove.x - start.x, lastMove.y - start.y) > CLAIM_DISTANCE;
       },
       onResponderGrant: (event) => {
         if (dragRef.current) return;
@@ -151,7 +175,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       onResponderTerminate: reset,
       onResponderTerminationRequest: () => false,
     };
-  }, [hitTest, measureAll, reset, setDrag]);
+  }, [hitTest, measureAll, pointerY, reset]);
 
   return {
     register,
@@ -177,6 +201,8 @@ export function DropZone({
   controller,
   zoneKey,
   info,
+  accepts = "any",
+  priority = 1,
   indicator,
   accent,
   tint,
@@ -186,17 +212,30 @@ export function DropZone({
   controller: DragController;
   zoneKey: string;
   info: DropTargetInfo;
+  accepts?: PayloadKind | "any";
+  /** Lower wins when several zones contain the pointer. Headers use 0, whole areas 1. */
+  priority?: number;
   indicator: DropIndicator;
   accent: string;
   tint: string;
-  style?: import("react-native").StyleProp<import("react-native").ViewStyle>;
+  style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const ref = useRef<ComponentRef<typeof View> | null>(null);
   const infoRef = useRef(info);
   infoRef.current = info;
+  const acceptsRef = useRef(accepts);
+  acceptsRef.current = accepts;
+  const priorityRef = useRef(priority);
+  priorityRef.current = priority;
   useEffect(() => {
-    controller.register(zoneKey, () => ref.current, () => infoRef.current);
+    controller.register(
+      zoneKey,
+      () => ref.current,
+      () => infoRef.current,
+      acceptsRef.current,
+      priorityRef.current,
+    );
     return () => controller.unregister(zoneKey);
   }, [controller, zoneKey]);
   return (

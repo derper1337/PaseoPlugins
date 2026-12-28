@@ -31,6 +31,7 @@ export function DividerHeader({
   controller,
   dragPayload,
   zone,
+  indicator,
   showCount = true,
 }: {
   title: string;
@@ -42,6 +43,8 @@ export function DividerHeader({
   controller: DragController;
   dragPayload: DragPayload | null;
   zone: { key: string; info: DropTargetInfo } | null;
+  /** Computed by the caller from the controller's active drop. */
+  indicator: DropIndicator;
   showCount?: boolean;
 }) {
   const theme = view.theme;
@@ -49,12 +52,6 @@ export function DividerHeader({
     dragPayload && controller.drag?.active
       ? samePayload(dragPayload, controller.drag.payload)
       : false;
-  const indicator: DropIndicator = (() => {
-    if (!zone || !controller.drag?.active) return "none";
-    if (controller.activeDrop?.key !== zone.key) return "none";
-    if (controller.drag.payload.kind === "workspace") return "tint";
-    return controller.activeDrop.half === "before" ? "top" : "bottom";
-  })();
   const caption = useMemo(
     () => ({
       flexDirection: "row" as const,

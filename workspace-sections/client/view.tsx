@@ -12,7 +12,13 @@ import {
 } from "@getpaseo/plugin/client";
 import { SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, ProjectGroupHeading, Rows } from "./rows";
-import { useDragController, type DragPayload, type DropTargetInfo } from "./drag";
+import {
+  DropZone,
+  useDragController,
+  type DragPayload,
+  type DropIndicator,
+  type DropTargetInfo,
+} from "./drag";
 import { Collapsible } from "./collapsible";
 
 const isAssigned = (
@@ -21,6 +27,14 @@ const isAssigned = (
 ) => !item.pinnedAt && String(item.metadata[SECTION_METADATA_KEY] ?? "") === sectionId;
 
 const byName = { orderBy: "name" as const };
+
+function sortProjectGroups(groups: readonly Group<WorkspaceRef>[]): Group<WorkspaceRef>[] {
+  return [...groups].sort((a, b) => {
+    if (a.key === "__noproject") return 1;
+    if (b.key === "__noproject") return -1;
+    return (a.title ?? a.key).localeCompare(b.title ?? b.key);
+  });
+}
 
 function ProjectGroup({
   group,
@@ -43,7 +57,21 @@ function ProjectGroup({
   );
 }
 
-/** One divider: caption line plus its workspace groups, grouped by project like the default view. */
+/** Indicator state for every zone belonging to one section (header + whole area). */
+function useSectionIndicator(
+  controller: ReturnType<typeof useDragController>,
+  keys: readonly string[],
+): DropIndicator {
+  const drag = controller.drag;
+  const drop = controller.activeDrop;
+  if (!drag?.active || !drop || !keys.includes(drop.key)) return "none";
+  if (drag.payload.kind === "workspace") return "tint";
+  return drop.half === "before" ? "top" : "bottom";
+}
+
+/** One divider: caption line plus its workspace groups, grouped by project like the default view.
+ *  The whole block (header and content) is a drop zone, so a workspace can be dropped anywhere
+ *  inside the section, and another divider can be dropped in to reorder. */
 function SectionBlock({
   section,
   index,
@@ -71,18 +99,13 @@ function SectionBlock({
         ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
         : "__noproject",
   });
-  const sorted = useMemo(
-    () =>
-      [...groups].sort((a, b) => {
-        if (a.key === "__noproject") return 1;
-        if (b.key === "__noproject") return -1;
-        return (a.title ?? a.key).localeCompare(b.title ?? b.key);
-      }),
-    [groups],
-  );
+  const sorted = useMemo(() => sortProjectGroups(groups), [groups]);
   const count = counter[0]?.items.length ?? 0;
-  const zone = useMemo<{ key: string; info: DropTargetInfo }>(
-    () => ({ key: `section:${section.id}`, info: { kind: "section", sectionId: section.id, index } }),
+  const headerKey = `header:${section.id}`;
+  const areaKey = `area:${section.id}`;
+  const indicator = useSectionIndicator(controller, [headerKey, areaKey]);
+  const info = useMemo<DropTargetInfo>(
+    () => ({ kind: "section", sectionId: section.id, index }),
     [section.id, index],
   );
   const payload = useMemo<DragPayload>(
@@ -90,7 +113,17 @@ function SectionBlock({
     [section.id, section.title],
   );
   return (
-    <View>
+    <DropZone
+      controller={controller}
+      zoneKey={areaKey}
+      info={info}
+      accepts="any"
+      priority={1}
+      indicator={indicator}
+      accent={view.theme.colors.accent}
+      tint={view.theme.colors.surface1}
+      style={{ borderRadius: 6, overflow: "hidden" }}
+    >
       <DividerHeader
         title={section.title}
         icon={section.icon}
@@ -100,17 +133,19 @@ function SectionBlock({
         view={view}
         controller={controller}
         dragPayload={payload}
-        zone={zone}
+        zone={{ key: headerKey, info }}
+        indicator={indicator}
       />
       <Collapsible collapsed={collapsed}>
         {sorted.map((group) => (
           <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
         ))}
       </Collapsible>
-    </View>
+    </DropZone>
   );
 }
 
+/** Workspaces outside every divider, still grouped by project like the default view. */
 function UnsortedBlock({
   sectionIds,
   collapsed,
@@ -128,19 +163,27 @@ function UnsortedBlock({
   const groups = useWorkspaces({
     where: (item) => !item.pinnedAt && !known.has(String(item.metadata[SECTION_METADATA_KEY] ?? "")),
     orderBy: "name",
-    groupBy: (item) => {
-      const assigned = String(item.metadata[SECTION_METADATA_KEY] ?? "");
-      return assigned === "" ? "__nosection" : `lost:${assigned}`;
-    },
+    groupBy: (item) =>
+      item.project
+        ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
+        : "__noproject",
   });
+  const sorted = useMemo(() => sortProjectGroups(groups), [groups]);
   const count = groups.reduce((total, group) => total + group.items.length, 0);
-  const zone = useMemo<{ key: string; info: DropTargetInfo }>(
-    () => ({ key: UNSORTED_KEY, info: { kind: "unsorted" } }),
-    [],
-  );
-  let shownMissingHeading = false;
+  const indicator = useSectionIndicator(controller, [UNSORTED_KEY]);
+  const info = useMemo<DropTargetInfo>(() => ({ kind: "unsorted" }), []);
   return (
-    <View>
+    <DropZone
+      controller={controller}
+      zoneKey={UNSORTED_KEY}
+      info={info}
+      accepts="workspace"
+      priority={1}
+      indicator={indicator}
+      accent={view.theme.colors.accent}
+      tint={view.theme.colors.surface1}
+      style={{ borderRadius: 6, overflow: "hidden" }}
+    >
       <DividerHeader
         title="Unsorted"
         collapsed={collapsed}
@@ -149,24 +192,15 @@ function UnsortedBlock({
         view={view}
         controller={controller}
         dragPayload={null}
-        zone={zone}
+        zone={null}
+        indicator={indicator}
       />
       <Collapsible collapsed={collapsed}>
-        <View>
-          {groups.map((group) => {
-            const missing = group.key !== "__nosection";
-            const heading = missing && !shownMissingHeading ? "Missing section" : null;
-            shownMissingHeading = shownMissingHeading || missing;
-            return (
-              <View key={group.key}>
-                {heading ? <Heading title={heading} view={view} /> : null}
-                <Rows items={group.items} view={view} controller={controller} />
-              </View>
-            );
-          })}
-        </View>
+        {sorted.map((group) => (
+          <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
+        ))}
       </Collapsible>
-    </View>
+    </DropZone>
   );
 }
 
@@ -231,6 +265,16 @@ export function SectionsView(view: PluginSidebarViewProps) {
   const pinnedCollapsed =
     settings.status === "ready" && settings.values.collapsed.includes("__pinned");
 
+  const rootRef = useRef<ComponentRef<typeof View> | null>(null);
+  const rootY = useRef(new Animated.Value(0)).current;
+  const measureRoot = useCallback(() => {
+    rootRef.current?.measureInWindow((_x, y) => rootY.setValue(y));
+  }, []);
+  useEffect(() => {
+    measureRoot();
+  }, [measureRoot]);
+  const ghostTop = Animated.subtract(controller.pointerY, rootY);
+
   const style = useMemo(
     () => ({ color: view.theme.colors.foreground, paddingHorizontal: 12, paddingVertical: 4 }),
     [view.theme],
@@ -255,16 +299,6 @@ export function SectionsView(view: PluginSidebarViewProps) {
   const collapsed = new Set(settings.values.collapsed);
   const sections = settings.values.sections;
 
-  const rootRef = useRef<ComponentRef<typeof View> | null>(null);
-  const rootY = useRef(new Animated.Value(0)).current;
-  const measureRoot = useCallback(() => {
-    rootRef.current?.measureInWindow((_x, y) => rootY.setValue(y));
-  }, []);
-  useEffect(() => {
-    measureRoot();
-  }, [measureRoot]);
-  const ghostTop = Animated.subtract(controller.pointerY, rootY);
-
   return (
     <View style={{ flex: 1 }} ref={rootRef} onLayout={measureRoot}>
       <ScrollView
@@ -284,6 +318,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
               controller={controller}
               dragPayload={null}
               zone={null}
+              indicator="none"
             />
             <Collapsible collapsed={pinnedCollapsed}>
               <Rows items={pinned} view={view} controller={controller} />
