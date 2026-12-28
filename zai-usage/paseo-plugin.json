@@ -1,0 +1,9 @@
+{
+  "id": "zai-usage",
+  "name": "Z.AI Usage",
+  "description": "GLM Coding Plan quota (5-hour and weekly credit limits) in the Paseo usage widget, authenticated via vk-secret",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}
