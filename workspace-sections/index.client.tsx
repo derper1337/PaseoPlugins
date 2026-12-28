@@ -42,10 +42,10 @@ export default function contribute(client: PluginClientContext) {
     },
   });
 
-  // Activate the sections view on startup while the stock view is active, so it fully
-  // replaces the default workspace list without a manual trip to Settings. Another view
-  // (for example "Files") means the user chose it, so it is left alone. Disabling the
-  // plugin makes Paseo fall back to the stock view on its own.
+  // Activate the sections view on startup while the stock view is active, so it fully replaces
+  // the default workspace list without a manual trip to Settings. Disabling the plugin makes
+  // Paseo fall back to the stock view on its own. Another plugin view the user picked (for
+  // example "Files") is left alone.
   let cancelled = false;
   const timer = setTimeout(() => {
     if (cancelled) return;
@@ -56,9 +56,30 @@ export default function contribute(client: PluginClientContext) {
     });
   }, 500);
 
+  // Other plugins' views (e.g. "Files") return to the stock view through `selectDefault()`, which
+  // would land the user on the stock list instead of this one. Track where the user came from: when
+  // the stock view becomes active straight after another plugin's view, bring sections back. A
+  // deliberate switch from sections to the stock view is respected and left alone.
+  let wasOnForeignView = false;
+  const stopViewSub = client.sidebarView.subscribe(() => {
+    const sections = client.sidebarView.isActive("sections");
+    const stock = client.sidebarView.isActive("default");
+    if (sections) {
+      wasOnForeignView = false;
+      return;
+    }
+    if (stock && wasOnForeignView) {
+      wasOnForeignView = false;
+      void client.sidebarView.select("sections").catch(() => {});
+      return;
+    }
+    wasOnForeignView = !stock;
+  });
+
   return () => {
     cancelled = true;
     clearTimeout(timer);
+    stopViewSub();
     command();
     footer();
     screen();

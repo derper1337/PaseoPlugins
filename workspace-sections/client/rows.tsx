@@ -200,6 +200,11 @@ export function WorkspaceRow({
     },
     [archive, openMenu, reference],
   );
+  // The browser fires `contextmenu` after pointerdown; cancelling that is what suppresses its
+  // own Copy/Paste menu (preventDefault on pointerdown alone does not).
+  const onContextMenu = useCallback((event: { nativeEvent: { preventDefault?: () => void } }) => {
+    event.nativeEvent.preventDefault?.();
+  }, []);
   const label = workspace?.title ?? workspace?.name ?? reference.id;
   const theme = view.theme;
   const style = useMemo(
@@ -232,7 +237,7 @@ export function WorkspaceRow({
   return (
     <View
       {...handleProps}
-      {...({ onPointerDown } as object)}
+      {...({ onPointerDown, onContextMenu } as object)}
       testID={`ws-${reference.id}`}
       accessibilityRole="button"
       accessibilityLabel={`Open ${label}`}

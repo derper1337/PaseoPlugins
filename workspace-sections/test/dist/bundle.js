@@ -56485,6 +56485,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       },
       [archive, openMenu, reference]
     );
+    const onContextMenu = (0, import_react35.useCallback)((event2) => {
+      event2.nativeEvent.preventDefault?.();
+    }, []);
     const label = workspace?.title ?? workspace?.name ?? reference.id;
     const theme2 = view.theme;
     const style = (0, import_react35.useMemo)(
@@ -56518,7 +56521,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       View,
       {
         ...handleProps,
-        ...{ onPointerDown },
+        ...{ onPointerDown, onContextMenu },
         testID: `ws-${reference.id}`,
         accessibilityRole: "button",
         accessibilityLabel: `Open ${label}`,
