@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { WorkspaceIndicator } from "@getpaseo/plugin";
+import type { PluginAgentSnapshot, WorkspaceIndicator } from "@getpaseo/plugin";
 
 const token: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {
   running: "accent",
@@ -12,7 +12,7 @@ const token: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {
   done: "statusSuccess",
 };
 
-function Spinner({ color, size = 11 }: { color: string; size?: number }) {
+export function Spinner({ color, size = 11 }: { color: string; size?: number }) {
   const rotate = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const animation = Animated.loop(
@@ -46,7 +46,7 @@ function Spinner({ color, size = 11 }: { color: string; size?: number }) {
   );
 }
 
-function Pulse({ color, size = 7 }: { color: string; size?: number }) {
+export function Pulse({ color, size = 7 }: { color: string; size?: number }) {
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const animation = Animated.loop(
@@ -72,7 +72,7 @@ function Pulse({ color, size = 7 }: { color: string; size?: number }) {
   );
 }
 
-function Dot({ color, size = 7 }: { color: string; size?: number }) {
+export function Dot({ color, size = 7 }: { color: string; size?: number }) {
   return (
     <View
       style={{
@@ -92,4 +92,15 @@ export function StatusDot({ indicator, theme }: { indicator: WorkspaceIndicator;
   if (indicator === "running" || indicator === "waiting") return <Spinner color={color} />;
   if (indicator === "needs_input" || indicator === "attention") return <Pulse color={color} />;
   return <Dot color={color} />;
+}
+
+/** Status marker for an agent session (agents have `status` + `requiresAttention`, no indicator). */
+export function AgentStatusDot({ agent, theme }: { agent: PluginAgentSnapshot; theme: PluginTheme }) {
+  if (agent.status === "running" || agent.status === "initializing") {
+    return <Spinner color={theme.colors.accent} size={9} />;
+  }
+  if (agent.requiresAttention) return <Pulse color={theme.colors.statusWarning} size={7} />;
+  if (agent.status === "error") return <Dot color={theme.colors.statusDanger} size={7} />;
+  if (agent.status === "idle") return <Dot color={theme.colors.statusSuccess} size={7} />;
+  return <Dot color={theme.colors.border} size={7} />;
 }

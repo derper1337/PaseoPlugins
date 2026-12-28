@@ -2,9 +2,12 @@ import { useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
+  useAgent,
+  useAgents,
   useProject,
   useProjects,
   useWorkspace,
+  type AgentRef,
   type PluginSidebarViewProps,
   type WorkspaceRef,
   type ProjectRef,
@@ -18,7 +21,7 @@ import {
   type DropIndicator,
   type DropTargetInfo,
 } from "./drag";
-import { StatusDot } from "./status";
+import { AgentStatusDot, StatusDot } from "./status";
 
 /** A divider line with a caption: `──── ▾ icon Title 3 ────`. Draggable; optionally a drop zone. */
 export function DividerHeader({
@@ -144,7 +147,7 @@ function Grip({
   disabled: boolean;
   view: PluginSidebarViewProps;
 }) {
-  const handleProps = controller.handles(payload, { disabled });
+  const handleProps = controller.ownHandles(payload, { disabled });
   return (
     <View
       {...handleProps}
@@ -180,13 +183,16 @@ export function WorkspaceRow({
     () => ({ color: theme.colors.foreground, fontSize: 12, lineHeight: 16 }),
     [theme],
   );
-  const handleProps = controller.handles(
-    { kind: "workspace", ref: reference, label },
-    { disabled: view.layout.compact },
+  const payload = useMemo<DragPayload>(
+    () => ({ kind: "workspace", ref: reference, label }),
+    [reference, label],
   );
+  const handleProps = controller.ownHandles(payload, {
+    disabled: view.layout.compact,
+    onTap: open,
+  });
   const dragging =
-    controller.drag?.active &&
-    samePayload({ kind: "workspace", ref: reference, label }, controller.drag.payload);
+    controller.drag?.active && samePayload(payload, controller.drag.payload);
   const row = useMemo(
     () => ({
       minHeight: 28,
@@ -202,35 +208,92 @@ export function WorkspaceRow({
   if (!workspace) return null;
   const active = view.active.workspace?.key === reference.key;
   return (
-    <View {...handleProps} style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 }}>
-      <Pressable
+    <View>
+      <View
+        {...handleProps}
         accessibilityRole="button"
         accessibilityLabel={`Open ${label}`}
-        onPress={open}
-        style={(state: { pressed: boolean; hovered?: boolean }) => [
-          row,
-          {
-            backgroundColor: active
-              ? theme.colors.surface2
-              : state.pressed || state.hovered === true
-                ? theme.colors.surface1
-                : "transparent",
-            cursor: "pointer" as const,
-          },
-        ]}
+        style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 }}
       >
-        {workspace.indicator ? <StatusDot indicator={workspace.indicator} theme={theme} /> : null}
-        <Text numberOfLines={1} style={style}>
-          {label}
-        </Text>
-      </Pressable>
-      <Grip
-        controller={controller}
-        payload={{ kind: "workspace", ref: reference, label }}
-        disabled={view.layout.compact}
-        view={view}
-      />
+        <Pressable
+          style={(state: { pressed: boolean; hovered?: boolean }) => [
+            row,
+            {
+              backgroundColor: active
+                ? theme.colors.surface2
+                : state.hovered === true
+                  ? theme.colors.surface1
+                  : "transparent",
+              cursor: "pointer" as const,
+            },
+          ]}
+        >
+          {workspace.indicator ? <StatusDot indicator={workspace.indicator} theme={theme} /> : null}
+          <Text numberOfLines={1} style={style}>
+            {label}
+          </Text>
+        </Pressable>
+        <Grip controller={controller} payload={payload} disabled={view.layout.compact} view={view} />
+      </View>
+      <AgentRows reference={reference} view={view} />
     </View>
+  );
+}
+
+/** Agent sessions living inside the workspace, nested under it like the default view. */
+export function AgentRows({
+  reference,
+  view,
+}: {
+  reference: WorkspaceRef;
+  view: PluginSidebarViewProps;
+}) {
+  const agents = useAgents({
+    where: (agent) => agent.workspace.key === reference.key,
+    orderBy: ["lastActivityAt", "desc"],
+  });
+  if (agents.length === 0) return null;
+  return (
+    <>
+      {agents.map((agentRef) => (
+        <AgentRow key={agentRef.key} reference={agentRef} view={view} />
+      ))}
+    </>
+  );
+}
+
+function AgentRow({ reference, view }: { reference: AgentRef; view: PluginSidebarViewProps }) {
+  const agent = useAgent(reference);
+  const open = useCallback(() => view.navigation.openAgent(reference), [view.navigation, reference]);
+  const theme = view.theme;
+  if (!agent) return null;
+  const active = view.active.agent?.key === reference.key;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open agent ${agent.title ?? agent.provider}`}
+      onPress={open}
+      style={(state: { pressed: boolean; hovered?: boolean }) => ({
+        minHeight: 24,
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: 30,
+        paddingRight: 12,
+        paddingVertical: 3,
+        borderRadius: 6,
+        backgroundColor: active
+          ? theme.colors.surface2
+          : state.pressed || state.hovered === true
+            ? theme.colors.surface1
+            : "transparent",
+        cursor: "pointer" as const,
+      })}
+    >
+      <AgentStatusDot agent={agent} theme={theme} />
+      <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: 12 }}>
+        {agent.title ?? agent.provider}
+      </Text>
+    </Pressable>
   );
 }
 

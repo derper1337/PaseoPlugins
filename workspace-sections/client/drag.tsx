@@ -40,7 +40,22 @@ interface HandleProps {
   onResponderTerminationRequest: () => boolean;
 }
 
+export interface OwnHandleProps {
+  onStartShouldSetResponderCapture: (event: GestureResponderEvent) => boolean;
+  onResponderGrant: (event: GestureResponderEvent) => void;
+  onResponderMove: (event: GestureResponderEvent) => void;
+  onResponderRelease: (event: GestureResponderEvent) => void;
+  onResponderTerminate: (event: GestureResponderEvent) => void;
+  onResponderTerminationRequest: () => boolean;
+}
+
 export interface DragController {
+  /**
+   * Own-claim handles: the element claims the responder on press (capture), so no inner
+   * Pressable can win the negotiation. Tap is detected manually via `onTap`; a move past
+   * the claim distance starts the drag.
+   */
+  ownHandles(payload: DragPayload, opts?: { disabled?: boolean; onTap?: () => void }): OwnHandleProps;
   register(
     key: string,
     getRef: () => Measurable | null,
@@ -125,6 +140,61 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     rectsRef.current.delete(key);
   }, []);
 
+  const ownHandles = useCallback<DragController["ownHandles"]>((payload, opts) => {
+    let grant: { x: number; y: number; t: number } | null = null;
+    return {
+      onStartShouldSetResponderCapture: () => !opts?.disabled,
+      onResponderGrant: (event) => {
+        grant = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, t: Date.now() };
+        pointerRef.current = event.nativeEvent.pageY;
+        pointerY.setValue(event.nativeEvent.pageY);
+      },
+      onResponderMove: (event) => {
+        pointerRef.current = event.nativeEvent.pageY;
+        pointerY.setValue(event.nativeEvent.pageY);
+        if (opts?.disabled) return;
+        const start = grant;
+        if (!start) return;
+        if (!dragRef.current) {
+          const dist = Math.hypot(event.nativeEvent.pageX - start.x, event.nativeEvent.pageY - start.y);
+          if (dist > CLAIM_DISTANCE) {
+            dragRef.current = { payload, active: true };
+            setDrag({ payload, active: true });
+            measureAll();
+          }
+        }
+        if (dragRef.current) {
+          const next = hitTest();
+          setActiveDrop((prev) =>
+            prev?.key === next?.key && prev?.half === next?.half ? prev : next,
+          );
+        }
+      },
+      onResponderRelease: (event) => {
+        const current = dragRef.current;
+        const start = grant;
+        const target = current?.active ? hitTest() : null;
+        const zone = target ? zonesRef.current.get(target.key) : undefined;
+        reset();
+        if (current?.active && target && zone) {
+          onDropRef.current(current.payload, {
+            key: target.key,
+            info: zone.getInfo(),
+            half: target.half,
+          });
+          return;
+        }
+        if (opts?.onTap && start) {
+          const dist = Math.hypot(event.nativeEvent.pageX - start.x, event.nativeEvent.pageY - start.y);
+          if (dist <= CLAIM_DISTANCE && Date.now() - start.t < 600) opts.onTap();
+        }
+      },
+      onResponderTerminate: reset,
+      // Give the gesture up while not dragging (e.g. ScrollView wants to scroll); keep it while dragging.
+      onResponderTerminationRequest: () => !dragRef.current?.active,
+    };
+  }, [hitTest, measureAll, pointerY, reset]);
+
   const handles = useCallback<DragController["handles"]>((payload, opts) => {
     let lastMove = { x: 0, y: 0 };
     return {
@@ -178,6 +248,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   }, [hitTest, measureAll, pointerY, reset]);
 
   return {
+    ownHandles,
     register,
     unregister,
     remeasure: measureAll,

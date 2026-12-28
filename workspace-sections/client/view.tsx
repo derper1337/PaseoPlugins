@@ -346,6 +346,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
           controller={controller}
         />
         {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
+        {assign.error ? <Text style={style}>{assign.error.message}</Text> : null}
       </ScrollView>
       {controller.drag?.active ? (
         <Animated.View
