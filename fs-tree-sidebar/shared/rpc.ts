@@ -38,5 +38,39 @@ export const fsRootsRpc = defineRpc({
   }),
 });
 
+/** A bare entry name: no path separators, never `.` or `..`. */
+export const EntryNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((name) => !/[\\/]/.test(name), "Name must not contain path separators")
+  .refine((name) => name !== "." && name !== "..", "Invalid name");
+
+/** Creates an empty file or a directory inside `parent`. Throws when the target already exists. */
+export const createEntryRpc = defineRpc({
+  name: "fs.create",
+  input: z.object({
+    parent: z.string().min(1),
+    name: EntryNameSchema,
+    kind: z.enum(["file", "directory"]),
+  }),
+  output: z.object({ path: z.string() }),
+});
+
+/** Deletes a file or directory (recursively). Throws when the path does not exist. */
+export const deleteEntryRpc = defineRpc({
+  name: "fs.delete",
+  input: z.object({ path: z.string().min(1) }),
+  output: z.object({ deleted: z.literal(true) }),
+});
+
+/** Renames an entry within its own directory. Throws when the target name is taken. */
+export const renameEntryRpc = defineRpc({
+  name: "fs.rename",
+  input: z.object({ path: z.string().min(1), name: EntryNameSchema }),
+  output: z.object({ path: z.string() }),
+});
+
 export type FsEntry = z.infer<typeof FsEntrySchema>;
 export type ListDirOutput = z.infer<typeof ListDirOutputSchema>;

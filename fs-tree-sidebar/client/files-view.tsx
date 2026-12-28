@@ -8,9 +8,23 @@ import {
   type PluginSidebarViewProps,
 } from "@getpaseo/plugin/client";
 import type { PluginSidebarViewController } from "@getpaseo/plugin/client";
-import { fsRootsRpc, listDirRpc, type FsEntry } from "../shared/rpc";
+import {
+  createEntryRpc,
+  deleteEntryRpc,
+  fsRootsRpc,
+  listDirRpc,
+  renameEntryRpc,
+  type FsEntry,
+} from "../shared/rpc";
 import { loadSavedRoot, saveRoot } from "./persist";
 import { createViewSwitchChips } from "./switch-chips";
+import { ContextMenu, type MenuTarget } from "./context-menu";
+import {
+  attachContextMenu,
+  measureContainer,
+  type ContainerMetrics,
+  type ContextPosition,
+} from "./web";
 
 type Listing =
   | { status: "loading" }
@@ -97,6 +111,9 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
     const { theme } = view;
     const toast = useToast();
     const list = useRpc(listDirRpc);
+    const createEntry = useRpc(createEntryRpc);
+    const deleteEntry = useRpc(deleteEntryRpc);
+    const renameEntry = useRpc(renameEntryRpc);
 
     const [root, setRoot] = useState<string>(() => loadSavedRoot() ?? DEFAULT_ROOT);
     const [rootResolved, setRootResolved] = useState<string | null>(null);
@@ -106,6 +123,15 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
     const [rootsOpen, setRootsOpen] = useState(false);
     const [pathDraft, setPathDraft] = useState("");
     const [info, setInfo] = useState<{ home: string; projects: string | null } | null>(null);
+    /** Bumped to re-run the root listing after a mutation touched the tree. */
+    const [rootTick, setRootTick] = useState(0);
+    const [menu, setMenu] = useState<{
+      target: MenuTarget;
+      parent: string;
+      placement: ContextPosition | null;
+      container: ContainerMetrics | null;
+    } | null>(null);
+    const containerRef = useRef<View | null>(null);
 
     const pending = useRef(new Set<string>());
 
@@ -201,7 +227,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
       [applyListing, list, listings],
     );
 
-    // Load (or reload) the root directory whenever the root changes.
+    // Load (or reload) the root directory whenever the root changes or a mutation asks for it.
     useEffect(() => {
       setRootListing({ status: "loading" });
       setRootResolved(null);
@@ -231,7 +257,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             error: toErrorMessage(error),
           });
         });
-    }, [list, root]);
+    }, [list, root, rootTick]);
 
     const changeRoot = useCallback(
       (next: string, note?: string) => {
@@ -263,10 +289,59 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
     );
 
     const refreshAll = useCallback(() => {
+      setRootTick((tick) => tick + 1);
       for (const key of listings.keys()) {
         ensureListing(key, { force: true });
       }
     }, [ensureListing, listings]);
+
+    /**
+     * Runs a mutating RPC: success toast, prune of listings under `pruneUnder` (the deleted or
+     * renamed subtree), root reload, and forced refreshes of the parents that changed.
+     */
+    const runMutation = useCallback(
+      (
+        action: Promise<unknown>,
+        okMessage: string,
+        refreshPaths: readonly string[],
+        pruneUnder?: string,
+      ): Promise<void> => {
+        return action
+          .then(() => {
+            toast.show(okMessage);
+            if (pruneUnder) {
+              setListings((prev) => {
+                const next = new Map(prev);
+                for (const key of next.keys()) {
+                  if (key === pruneUnder || key.startsWith(`${pruneUnder}/`)) next.delete(key);
+                }
+                return next;
+              });
+            }
+            setRootTick((tick) => tick + 1);
+            for (const path of refreshPaths) {
+              if (path) ensureListing(path, { force: true });
+            }
+          })
+          .catch((error) => {
+            toast.error(toErrorMessage(error));
+          });
+      },
+      [ensureListing, toast],
+    );
+
+    /** Opens the context menu for a row; `placement` is null for the native long-press path. */
+    const openMenu = useCallback((row: TreeRow, placement: ContextPosition | null) => {
+      const container = placement ? (measureContainer?.(containerRef.current) ?? null) : null;
+      const kind = row.kind === "note" ? "file" : row.kind;
+      const parent = kind === "file" ? (parentOf(row.path) ?? row.path) : row.path;
+      setMenu({
+        target: { name: row.name, path: row.path, kind },
+        parent,
+        placement,
+        container,
+      });
+    }, []);
 
     const openFile = useCallback(
       (absolutePath: string) => {
@@ -496,6 +571,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
 
     const renderItem = useCallback(
       ({ item }: { item: TreeRow }) => {
+        const attachMenu = attachContextMenu;
         const indent = 8 + item.depth * 12;
         if (item.kind === "note") {
           return (
@@ -528,9 +604,10 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             accessibilityRole="button"
             accessibilityLabel={`${isDir ? "Toggle" : "Open"} ${item.name}`}
             onPress={() => pressRow(item)}
-            onLongPress={
-              isDir && item.kind !== "root"
-                ? () => changeRoot(item.path, `Root: ${displayPath(item.path, info?.home ?? null)}`)
+            onLongPress={() => openMenu(item, null)}
+            ref={
+              attachMenu
+                ? (node) => attachMenu(node, (position) => openMenu(item, position))
                 : undefined
             }
             style={({ pressed }) => ({
@@ -578,11 +655,10 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
         );
       },
       [
-        changeRoot,
         colors,
         fontBase,
         fontSmall,
-        info?.home,
+        openMenu,
         pressRow,
       ],
     );
@@ -593,7 +669,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
     }, [changeRoot, rootResolved]);
 
     return (
-      <View style={{ flex: 1, minHeight: 0 }}>
+      <View ref={containerRef} style={{ flex: 1, minHeight: 0 }}>
         {view.layout.compact ? (
           <View style={{ paddingHorizontal: 4, paddingTop: 2 }}>
             <SwitchChips theme={theme} />
@@ -749,7 +825,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
                 paddingTop: 2,
               }}
             >
-              Tip: hold a folder to make it the root.
+              Tip: right-click a row (hold on touch) for actions.
             </Text>
           </View>
         ) : null}
@@ -762,6 +838,50 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
           style={{ flex: 1, minHeight: 0 }}
           contentContainerStyle={{ paddingBottom: 12 }}
         />
+
+        {menu ? (
+          <ContextMenu
+            theme={theme}
+            target={menu.target}
+            parent={menu.parent}
+            placement={menu.placement}
+            container={menu.container}
+            onClose={() => setMenu(null)}
+            onOpen={() => {
+              setMenu(null);
+              openFile(menu.target.path);
+            }}
+            onSetRoot={() =>
+              changeRoot(
+                menu.target.path,
+                `Root: ${displayPath(menu.target.path, info?.home ?? null)}`,
+              )
+            }
+            onCreate={(name, kind) =>
+              runMutation(
+                createEntry({ parent: menu.parent, name, kind }),
+                kind === "file" ? `Created ${name}` : `Created folder ${name}`,
+                [menu.parent],
+              )
+            }
+            onRename={(name) =>
+              runMutation(
+                renameEntry({ path: menu.target.path, name }),
+                `Renamed to ${name}`,
+                [menu.parent],
+                menu.target.kind === "directory" ? menu.target.path : undefined,
+              )
+            }
+            onDelete={() =>
+              runMutation(
+                deleteEntry({ path: menu.target.path }),
+                `Deleted ${menu.target.name}`,
+                [menu.parent],
+                menu.target.path,
+              )
+            }
+          />
+        ) : null}
       </View>
     );
   }

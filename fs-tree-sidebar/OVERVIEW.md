@@ -32,7 +32,14 @@ The UI is a React client contribution (`addSidebarView` + `addSidebarFooterIcon`
 the plugin's server part on the daemon host: two small RPCs (`fs.list`, `fs.roots`) over
 `node:fs` `readdir`, read-only, sorted directories-first. Opening files reuses Paseo's built-in
 `paseo/file` panel via the workspace layout API, so rendering, saving and permissions stay the
-app's own. Nothing is written to the file system, nothing leaves the machine.
+app's own.
+
+Each tree row has a context menu — right-click on desktop web, long-press on touch — with
+open, set-as-root, new file, new folder, rename and delete. The mutations run through three
+further server RPCs (`fs.create`, `fs.delete`, `fs.rename`) over `node:fs` `mkdir`, `writeFile`,
+`rm` and `rename`; entry names are validated as bare names, so `..`-style escapes through a name
+are impossible. The menu asks for confirmation before deleting, and a recursive delete removes
+everything inside the target.
 
 ## Setup
 
@@ -41,7 +48,8 @@ Settings → Appearance → Sidebar → View, press the folder-tree footer icon,
 
 ## Capabilities and limits
 
-- The tree reads directories only; it never creates, moves or deletes anything.
+- The tree lists and, through the context menu, can create, rename and delete entries anywhere
+  the host user account can write — including recursive deletes of directory trees.
 - Entries the daemon considers its own state are not special-cased here: everything visible to the
   host user account is listed, including dotfiles.
 - On phones the same view is used; opening a file dismisses the sidebar so the file is visible.
