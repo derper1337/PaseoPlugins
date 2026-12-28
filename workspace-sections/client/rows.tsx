@@ -188,22 +188,27 @@ export function WorkspaceRow({
   // Middle button archives. Handled on pointerdown and cancelled for the browser, otherwise
   // Chromium turns the press into its autoscroll gesture and the row never sees a click.
   // Right button opens the context menu.
+  // React Native's synthetic event exposes preventDefault on the event itself; the raw DOM
+  // event underneath may not carry it, so cancel both.
   const onPointerDown = useCallback(
     (event: {
+      preventDefault?: () => void;
       nativeEvent: { button?: number; clientX?: number; clientY?: number; preventDefault?: () => void };
     }) => {
       const button = event.nativeEvent.button;
       if (button !== 1 && button !== 2) return;
+      event.preventDefault?.();
       event.nativeEvent.preventDefault?.();
       if (button === 1) archive();
       else openMenu(reference, { x: event.nativeEvent.clientX ?? 0, y: event.nativeEvent.clientY ?? 0 });
     },
     [archive, openMenu, reference],
   );
-  // The browser fires `contextmenu` after pointerdown; cancelling that is what suppresses its
-  // own Copy/Paste menu (preventDefault on pointerdown alone does not).
-  const onContextMenu = useCallback((event: { nativeEvent: { preventDefault?: () => void } }) => {
-    event.nativeEvent.preventDefault?.();
+  // The browser fires `contextmenu` after pointerdown; cancelling that event is what suppresses
+  // its own Copy/Paste menu.
+  const onContextMenu = useCallback((event: { preventDefault?: () => void; nativeEvent?: { preventDefault?: () => void } }) => {
+    event.preventDefault?.();
+    event.nativeEvent?.preventDefault?.();
   }, []);
   const label = workspace?.title ?? workspace?.name ?? reference.id;
   const theme = view.theme;

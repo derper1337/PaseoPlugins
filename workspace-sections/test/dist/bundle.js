@@ -56229,72 +56229,69 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const [size, setSize2] = (0, import_react34.useState)(null);
     const left2 = Math.max(6, Math.min(x, viewportWidth - (size?.w ?? 160) - 6));
     const top = size && y + size.h > viewportHeight ? Math.max(6, y - size.h) : y;
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-      View,
-      {
-        style: {
-          position: "absolute",
-          left: 0,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 50
-        },
-        onStartShouldSetResponder: () => true,
-        onResponderRelease: onClose,
-        children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-          View,
-          {
-            onLayout: (event2) => {
-              const { width, height } = event2.nativeEvent.layout;
-              setSize2({ w: width, h: height });
-            },
-            style: {
-              position: "absolute",
-              left: left2,
-              top,
-              minWidth: 170,
-              paddingVertical: 4,
-              borderRadius: 8,
-              backgroundColor: theme2.colors.surface1,
-              borderColor: theme2.colors.border,
-              borderWidth: 1,
-              opacity: 0.98
-            },
-            onStartShouldSetResponder: () => true,
-            children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-              MemoedPressable,
-              {
-                accessibilityRole: "menuitem",
-                disabled: entry.disabled,
-                onPress: () => {
-                  onClose();
-                  entry.onSelect();
-                },
-                style: (state) => ({
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  backgroundColor: state.pressed || state.hovered === true ? theme2.colors.surface2 : "transparent",
-                  cursor: "pointer",
-                  opacity: entry.disabled ? 0.45 : 1
-                }),
-                children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-                  Text,
-                  {
-                    numberOfLines: 1,
-                    style: {
-                      fontSize: 12,
-                      color: entry.danger ? theme2.colors.statusDanger : theme2.colors.foreground
-                    },
-                    children: entry.label
-                  }
-                )
+    return (
+      // Backdrop: a plain press target. It must not claim the responder, otherwise the sidebar
+      // cannot be scrolled (or interacted with) while the menu is open.
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+        MemoedPressable,
+        {
+          accessibilityRole: "button",
+          accessibilityLabel: "Close menu",
+          onPress: onClose,
+          style: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 },
+          children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+            View,
+            {
+              onLayout: (event2) => {
+                const { width, height } = event2.nativeEvent.layout;
+                setSize2({ w: width, h: height });
               },
-              entry.id
-            ))
-          }
-        )
-      }
+              style: {
+                position: "absolute",
+                left: left2,
+                top,
+                minWidth: 170,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: theme2.colors.surface1,
+                borderColor: theme2.colors.border,
+                borderWidth: 1,
+                opacity: 0.98
+              },
+              children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+                MemoedPressable,
+                {
+                  accessibilityRole: "menuitem",
+                  disabled: entry.disabled,
+                  onPress: () => {
+                    onClose();
+                    entry.onSelect();
+                  },
+                  style: (state) => ({
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    backgroundColor: state.pressed || state.hovered === true ? theme2.colors.surface2 : "transparent",
+                    cursor: "pointer",
+                    opacity: entry.disabled ? 0.45 : 1
+                  }),
+                  children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+                    Text,
+                    {
+                      numberOfLines: 1,
+                      style: {
+                        fontSize: 12,
+                        color: entry.danger ? theme2.colors.statusDanger : theme2.colors.foreground
+                      },
+                      children: entry.label
+                    }
+                  )
+                },
+                entry.id
+              ))
+            }
+          )
+        }
+      )
     );
   }
   function RenameField({
@@ -56479,6 +56476,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       (event2) => {
         const button = event2.nativeEvent.button;
         if (button !== 1 && button !== 2) return;
+        event2.preventDefault?.();
         event2.nativeEvent.preventDefault?.();
         if (button === 1) archive();
         else openMenu(reference, { x: event2.nativeEvent.clientX ?? 0, y: event2.nativeEvent.clientY ?? 0 });
@@ -56486,7 +56484,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       [archive, openMenu, reference]
     );
     const onContextMenu = (0, import_react35.useCallback)((event2) => {
-      event2.nativeEvent.preventDefault?.();
+      event2.preventDefault?.();
+      event2.nativeEvent?.preventDefault?.();
     }, []);
     const label = workspace?.title ?? workspace?.name ?? reference.id;
     const theme2 = view.theme;

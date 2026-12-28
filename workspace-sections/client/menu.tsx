@@ -39,17 +39,13 @@ export function ContextMenu({
   const left = Math.max(6, Math.min(x, viewportWidth - (size?.w ?? 160) - 6));
   const top = size && y + size.h > viewportHeight ? Math.max(6, y - size.h) : y;
   return (
-    <View
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 50,
-      }}
-      onStartShouldSetResponder={() => true}
-      onResponderRelease={onClose}
+    // Backdrop: a plain press target. It must not claim the responder, otherwise the sidebar
+    // cannot be scrolled (or interacted with) while the menu is open.
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close menu"
+      onPress={onClose}
+      style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 }}
     >
       <View
         onLayout={(event) => {
@@ -68,7 +64,6 @@ export function ContextMenu({
           borderWidth: 1,
           opacity: 0.98,
         }}
-        onStartShouldSetResponder={() => true}
       >
         {entries.map((entry) => (
           <Pressable
@@ -99,7 +94,7 @@ export function ContextMenu({
           </Pressable>
         ))}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
