@@ -313,9 +313,20 @@ export function DropZone({
     <View style={style} ref={ref}>
       {children}
       {indicator === "tint" ? (
+        // Outline, not a fill: a filled overlay would cover the rows inside a tall zone.
         <View
           pointerEvents="none"
-          style={{ position: "absolute", left: 4, right: 4, top: 0, bottom: 0, backgroundColor: tint }}
+          style={{
+            position: "absolute",
+            left: 2,
+            right: 2,
+            top: 0,
+            bottom: 0,
+            borderRadius: 6,
+            borderWidth: 1.5,
+            borderColor: accent,
+            backgroundColor: `${tint}66`,
+          }}
         />
       ) : null}
       {indicator === "top" || indicator === "bottom" ? (

@@ -35707,10 +35707,6 @@
     const key = typeof reference === "string" ? reference : reference?.key;
     return cached(reference, () => store.agents.find((a) => a.ref.key === key) ?? null);
   }
-  function useHosts() {
-    (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
-    return [{ serverId: "local", label: "local (harness)", status: "online" }];
-  }
   function useProjects(_query) {
     (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     return Object.keys(projectNames).map((id2) => ref("project", id2));
@@ -55444,7 +55440,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v15";
+  var BUILD = "v19";
   var SECTION_METADATA_KEY = "workspaceSection";
   var sectionSchema = external_exports.object({
     id: external_exports.string().min(1),
@@ -55702,12 +55698,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }, [controller, zoneKey]);
     return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(View, { style, ref: ref2, children: [
       children,
-      indicator === "tint" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
-        View,
-        {
-          pointerEvents: "none",
-          style: { position: "absolute", left: 4, right: 4, top: 0, bottom: 0, backgroundColor: tint }
-        }
+      indicator === "tint" ? (
+        // Outline, not a fill: a filled overlay would cover the rows inside a tall zone.
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          View,
+          {
+            pointerEvents: "none",
+            style: {
+              position: "absolute",
+              left: 2,
+              right: 2,
+              top: 0,
+              bottom: 0,
+              borderRadius: 6,
+              borderWidth: 1.5,
+              borderColor: accent,
+              backgroundColor: `${tint}66`
+            }
+          }
+        )
       ) : null,
       indicator === "top" || indicator === "bottom" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
         View,
@@ -55744,7 +55753,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       const animation = Animated_default2.loop(
         Animated_default2.timing(rotate, {
           toValue: 1,
-          duration: 900,
+          duration: 1e3,
           easing: Easing_default.linear,
           useNativeDriver: false
         })
@@ -55752,32 +55761,23 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       animation.start();
       return () => animation.stop();
     }, [rotate]);
-    const track = `${color}55`;
+    const borderWidth = Math.max(1.5, size / 6);
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      View,
+      Animated_default2.View,
       {
         accessibilityLabel: "Running",
-        style: { width: size, height: size, marginRight: 7, borderRadius: size / 2, borderColor: track, borderWidth: 1.5, justifyContent: "center", alignItems: "center" },
-        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-          Animated_default2.View,
-          {
-            style: {
-              position: "absolute",
-              left: -1.5,
-              top: -1.5,
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              borderWidth: 1.5,
-              borderColor: "transparent",
-              borderTopColor: color,
-              borderRightColor: color,
-              transform: [
-                { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }
-              ]
-            }
-          }
-        )
+        style: {
+          width: size,
+          height: size,
+          marginRight: 7,
+          borderRadius: size / 2,
+          borderWidth,
+          borderColor: color,
+          borderBottomColor: "transparent",
+          transform: [
+            { rotate: rotate.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }
+          ]
+        }
       }
     );
   }
@@ -56360,21 +56360,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       group.key
     )) });
   }
-  function HostCount({ serverId }) {
-    const items = useWorkspaces({ hosts: [serverId], orderBy: "name" });
-    return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(import_jsx_runtime25.Fragment, { children: `${serverId.slice(0, 8)}=${items.length} ` });
-  }
   function SectionsView(view) {
     const paseo = usePaseo();
     const settings = useSettings(layout);
-    const hosts = useHosts();
-    const allWorkspaces = useWorkspaces({ orderBy: "name" });
-    const perHost = (0, import_react35.useMemo)(() => {
-      const counts = /* @__PURE__ */ new Map();
-      for (const item of allWorkspaces) counts.set(item.hostId, (counts.get(item.hostId) ?? 0) + 1);
-      return counts;
-    }, [allWorkspaces]);
-    const explicit = hosts.map((h) => h.serverId);
     const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
     const assign = useMutation({
       mutationFn: async ({ reference, to }) => {
@@ -56536,23 +56524,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 children: [
                   "workspace-sections ",
                   BUILD
-                ]
-              }
-            ),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
-              Text,
-              {
-                testID: "host-diag",
-                style: { color: view.theme.colors.foregroundMuted, fontSize: 10, opacity: 0.6, paddingHorizontal: 12, paddingBottom: 6 },
-                children: [
-                  "hosts: ",
-                  hosts.map((h) => `${h.label}(${h.serverId.slice(0, 8)}:${h.status})`).join(", ") || "none",
-                  " \xB7 ws:",
-                  " ",
-                  [...perHost.entries()].map(([id2, n]) => `${id2.slice(0, 8)}=${n}`).join(",") || "0",
-                  " \xB7 explicit:",
-                  " ",
-                  explicit.map((id2) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(HostCount, { serverId: id2 }, id2))
                 ]
               }
             )
