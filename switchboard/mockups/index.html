@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Switchboard — макеты дизайна</title>
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #1c2330; --line: #2d3644;
+    --fg: #e6edf3; --muted: #8b98a9; --accent: #58a6ff; --ok: #3fb950;
+    --warn: #d29922; --danger: #f85149; --violet: #bc8cff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--fg); min-height: 100vh; font-size: 14px;
+  }
+  .topbar {
+    display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+    background: var(--bg2); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5;
+  }
+  .topbar .logo { font-weight: 700; letter-spacing: .5px; }
+  .topbar .crumbs { color: var(--muted); font-size: 13px; }
+  .topbar .crumbs b { color: var(--fg); font-weight: 600; }
+  .tabs { display: flex; gap: 6px; margin-left: auto; }
+  .tab {
+    padding: 7px 14px; border-radius: 8px; cursor: pointer; color: var(--muted);
+    border: 1px solid transparent; font-size: 13px; user-select: none;
+  }
+  .tab.active { background: var(--bg3); color: var(--fg); border-color: var(--line); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 24px 80px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: var(--muted); margin-bottom: 22px; font-size: 13px; }
+  .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; overflow: hidden; }
+  .card > .head {
+    padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex;
+    align-items: center; gap: 10px; font-weight: 600; font-size: 13px;
+  }
+  .card > .head .hint { color: var(--muted); font-weight: 400; margin-left: auto; font-size: 12px; }
+  .row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 16px;
+    border-bottom: 1px solid #212936;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .name { font-weight: 500; }
+  .row .desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .row .meta { margin-left: auto; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .chip {
+    font-size: 11px; padding: 3px 8px; border-radius: 20px; border: 1px solid var(--line);
+    color: var(--muted); background: var(--bg3);
+  }
+  .chip.save { color: var(--ok); border-color: #1f4529; }
+  .chip.warn { color: var(--warn); border-color: #4a3a12; }
+  .chip.gr { color: var(--accent); border-color: #1f3a5f; }
+  /* switches */
+  .sw {
+    width: 40px; height: 22px; border-radius: 22px; background: #30363d; position: relative;
+    cursor: pointer; transition: background .15s; flex: none; border: 1px solid var(--line);
+  }
+  .sw::after {
+    content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: #e6edf3; top: 2px; left: 2px; transition: left .15s;
+  }
+  .sw.on { background: #238636; border-color: #2ea043; }
+  .sw.on::after { left: 20px; }
+  .sw.lock { opacity: .35; cursor: not-allowed; }
+  .row.off .name, .row.off .desc { opacity: .4; }
+  /* counter */
+  .counter {
+    display: flex; gap: 14px; align-items: baseline; padding: 16px;
+    background: linear-gradient(180deg, #10161f, #161b22); border: 1px solid var(--line);
+    border-radius: 12px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .counter .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .counter .delta { font-size: 16px; font-weight: 600; color: var(--ok); font-variant-numeric: tabular-nums; }
+  .counter .lbl { color: var(--muted); font-size: 12px; }
+  .search {
+    width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg);
+    border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none; margin-bottom: 10px;
+  }
+  .btn {
+    background: #2129d4; background: #1f6feb; color: #fff; border: none; padding: 8px 14px;
+    border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+  }
+  .btn.ghost { background: var(--bg3); color: var(--fg); border: 1px solid var(--line); }
+  .note { color: var(--muted); font-size: 12px; padding: 10px 16px; background: var(--bg); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 6px #3fb95088; }
+  .dot.off { background: var(--muted); }
+  .flow {
+    display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 12px;
+    color: var(--muted); flex-wrap: wrap;
+  }
+  .flow b { color: var(--fg); }
+  .flow .arr { color: var(--accent); }
+  .mcp-url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .panel { border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); padding: 14px; }
+  .kv { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; }
+  .kv span:first-child { color: var(--muted); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="logo">🎛️ Switchboard</span>
+  <span class="crumbs">Settings &rsaquo; Plugins &rsaquo; <b>Switchboard</b></span>
+  <div class="tabs">
+    <div class="tab active" data-t="1">Демо 1 · Тумблеры</div>
+    <div class="tab" data-t="2">Демо 2 · MCP Hub</div>
+    <div class="tab" data-t="3">Control Deck</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<!-- ============ DEMO 1 ============ -->
+<div id="tab1">
+  <h1>Тумблеры инструментов</h1>
+  <div class="sub">Что получит в свой промпт новый агент. Группы — daemon.tools.groups (live), отдельные тулы — paseoTools.disabledTools провайдера. Цифры — GLM-токены из реального замера.</div>
+
+  <div class="counter">
+    <div><div class="big" id="cur">15 524</div><div class="lbl">сейчас</div></div>
+    <div style="font-size:22px;color:var(--muted)">→</div>
+    <div><div class="big" id="after">15 524</div><div class="lbl">после выключений</div></div>
+    <div><div class="delta" id="delta">−0 tok</div><div class="lbl">экономия на каждом запросе</div></div>
+    <div style="margin-left:auto" class="chip">кэш перестроится 1 раз</div>
+  </div>
+
+  <div class="card">
+    <div class="head">Группы демона <span class="chip gr">daemon.tools.groups · live</span>
+      <span class="hint">действует на всех новых агентов</span></div>
+    <div id="groups"></div>
+  </div>
+
+  <div class="card">
+    <div class="head">Инструменты <span class="chip gr">paseoTools.disabledTools · pi</span>
+      <span class="hint" id="toolcount"></span></div>
+    <div style="padding: 12px 16px 0;">
+      <input class="search" id="q" placeholder="Поиск инструмента…">
+    </div>
+    <div id="tools"></div>
+    <div class="note">🔒 read / bash / edit / write / question — ядро pi, управляется только allowlist <b>pi -t …</b> в standalone-режиме</div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn">Reload открытых агентов (2)</button>
+    <button class="btn ghost">Сбросить всё</button>
+    <span class="chip">живой агент применит политику после reopen</span>
+  </div>
+</div>
+
+<!-- ============ DEMO 2 ============ -->
+<div id="tab2" class="hidden">
+  <h1>MCP-серверы</h1>
+  <div class="sub">Декларативный список внешних MCP. Включённые инжектируются в сессию агента через хук agent.open.before → request.mcpServers.</div>
+
+  <div class="card">
+    <div class="head">Серверы <span class="chip gr">settings: switchboard/host</span>
+      <span class="hint">переоткрытие агента — перед следующим промптом, turn не рвётся</span></div>
+
+    <div class="row">
+      <div><div class="name">github <span class="dot ok" title="healthy"></span></div>
+        <div class="desc mcp-url">https://api.githubcopilot.com/mcp</div></div>
+      <div class="meta"><span class="chip">http</span><span class="chip">12 tools</span><span class="chip">scope: all</span><div class="sw on"></div></div>
+    </div>
+
+    <div class="row">
+      <div><div class="name">filesystem <span class="dot ok"></span></div>
+        <div class="desc mcp-url">npx -y @modelcontextprotocol/server-fs ~/projects</div></div>
+      <div class="meta"><span class="chip">stdio</span><span class="chip">11 tools</span><span class="chip warn">scope: 2 ws</span><span class="chip">preapprove: 3</span><div class="sw on"></div></div>
+    </div>
+
+    <div class="row off">
+      <div><div class="name">playwright <span class="dot off"></span></div>
+        <div class="desc mcp-url">npx -y @playwright/mcp@latest</div></div>
+      <div class="meta"><span class="chip">stdio</span><span class="chip">не подключён</span><div class="sw"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="btn ghost">+ Добавить сервер</button>
+      <span class="chip">stdio · http · sse</span>
+    </div>
+    <div class="note">⚠️ В env — только ссылки <b>${VAR}</b>; значения резолвятся из окружения демона при инъекции. Секреты живут в ~/.secrets.env, в settings-JSON их нет.</div>
+  </div>
+
+  <div class="card">
+    <div class="head">Как доезжает до агента</div>
+    <div class="flow">
+      <b>свитч ON</b> <span class="arr">→</span> settings.save() <span class="arr">→</span>
+      плагин перезагрузил хук <span class="arr">→</span> агент переоткрывается <span class="arr">→</span>
+      <b>agent.open.before</b>: capabilities.mcpServers? <span class="arr">→</span>
+      merge mcpServers + appendSystemPrompt-хинт <span class="arr">→</span>
+      <b>тулы MCP в промпте агента</b>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head">Health-проверка</div>
+    <div class="flow">
+      RPC mcpHealth <span class="arr">→</span> MCP-клиент: initialize → tools/list <span class="arr">→</span>
+      статус ● / число тулов, кэш 60с <span class="arr">→</span> бейджи в списке выше
+    </div>
+  </div>
+</div>
+
+<!-- ============ DEMO 3 ============ -->
+<div id="tab3" class="hidden">
+  <h1>Control Deck</h1>
+  <div class="sub">Панель воркспейса (рядом с Agents / Terminals / Files): сводка и быстрые действия.</div>
+  <div style="display:flex; gap:16px; flex-wrap:wrap;">
+    <div class="panel" style="flex:1; min-width:260px;">
+      <div style="font-weight:600; margin-bottom:8px;">Инструменты агента</div>
+      <div class="kv"><span>Активно</span><b id="dk-active">70 / 70</b></div>
+      <div class="kv"><span>Промпт нового агента</span><b id="dk-tok">≈15 524 tok</b></div>
+      <div class="kv"><span>Группы</span><b id="dk-groups">4/4 on</b></div>
+      <div class="kv"><span>Отключено вручную</span><b id="dk-man">0</b></div>
+      <div style="margin-top:10px"><button class="btn ghost" style="width:100%">Открыть тумблеры</button></div>
+    </div>
+    <div class="panel" style="flex:1; min-width:260px;">
+      <div style="font-weight:600; margin-bottom:8px;">MCP-серверы</div>
+      <div class="kv"><span>github</span><b><span class="dot ok"></span> 12 tools</b></div>
+      <div class="kv"><span>filesystem</span><b><span class="dot ok"></span> 11 tools</b></div>
+      <div class="kv"><span>playwright</span><b style="color:var(--muted)">off</b></div>
+      <div style="margin-top:10px"><button class="btn ghost" style="width:100%">Reload агентов</button></div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const FIXED = 3088; // системный промпт + ядро pi + сообщение (калибровка: всё ON = 15 524)
+const BASE = 15524;
+const groups = [
+  { id: "orchestration", name: "Orchestration", desc: "агенты, воркспейсы, терминалы, провайдеры", n: 33, tok: 6150, on: true },
+  { id: "schedules",     name: "Schedules + heartbeats", desc: "cron-агенты и пульсы", n: 11, tok: 1436, on: true },
+  { id: "changeRequests","name": "Change requests", desc: "ватчеры PR/MR", n: 2, tok: 237, on: true },
+  { id: "browser",       name: "Browser", desc: "табы, клики, скриншоты, evaluate", n: 23, tok: 4613, on: true },
+];
+const T = (name, g, tok, desc) => ({ name, g, tok, desc, on: true });
+const tools = [
+  T("create_agent","o",707,"создать агента: провайдер, воркспейс, first prompt"),
+  T("create_workspace","o",555,"воркспейс из чекаута/worktree/standalone"),
+  T("update_schedule","s",416,"правка cron-расписания"),
+  T("list_agents","o",386,"список агентов с фильтрами"),
+  T("send_agent_prompt","o",382,"сообщение агенту: steer/queue/interrupt"),
+  T("update_workspace","o",301,"заголовок и метаданные воркспейса"),
+  T("update_agent","o",278,"имя, лейблы, модель/режим агента"),
+  T("list_workspaces","o",277,"активные воркспейсы"),
+  T("create_schedule","s",277,"cron-расписание запуска агентов"),
+  T("respond_to_permission","o",271,"одобрить/отклонить запрос разрешений"),
+  T("browser_click","b",265,"клик по элементу"),
+  T("inspect_provider","o",252,"возможности провайдера"),
+  T("browser_upload","b",246,"залить файлы в file input"),
+  T("browser_drag","b",239,"drag&drop элементов"),
+  T("browser_scroll","b",239,"скролл вкладки"),
+  T("browser_keypress","b",234,"нажатие клавиш"),
+  T("browser_evaluate","b",233,"выполнить JS на странице"),
+  T("browser_wait","b",230,"ждать текст/URL"),
+  T("browser_type","b",226,"ввод текста"),
+  T("browser_select","b",226,"выбор в select"),
+  T("browser_resize","b",224,"размер viewport"),
+  T("browser_fill","b",224,"заполнить input"),
+  T("browser_hover","b",212,"наведение"),
+  T("browser_navigate","b",204,"переход по URL"),
+  T("browser_logs","b",204,"консоль + network"),
+  T("browser_screenshot","b",200,"PNG-скриншот"),
+  T("browser_snapshot","b",194,"model-readable снапшот"),
+  T("browser_close_tab","b",186,"закрыть вкладку"),
+  T("send_terminal_keys","o",185,"текст/спец-клавиши в терминал"),
+  T("subscribe_agent","o",175,"подписка на завершение агента"),
+  T("browser_back","b",171,"назад"),
+  T("browser_forward","b",171,"вперёд"),
+  T("browser_reload","b",168,"перезагрузить вкладку"),
+  T("create_heartbeat","s",167,"cron-пульс себе"),
+  T("get_agent_activity","o",158,"таймлайн агента"),
+  T("inspect_workspace","o",154,"полный дамп воркспейса"),
+  T("unsubscribe_agent","o",149,"снять подписку"),
+  T("browser_new_tab","b",145,"новая фоновая вкладка"),
+  T("get_agent_status","o",142,"снапшот агента"),
+  T("archive_workspace","o",132,"архивация воркспейса"),
+  T("rename_workspace","o",132,"переименование"),
+  T("set_agent_mode","o",126,"режим сессии агента"),
+  T("start_workspace_script","o",123,"запустить скрипт paseo.json"),
+  T("stop_workspace_script","o",119,"остановить скрипт"),
+  T("capture_terminal","o",116,"снять вывод терминала"),
+  T("archive_agent","o",113,"soft-delete агента"),
+  T("cancel_agent","o",107,"прервать запуск"),
+  T("list_terminals","o",105,"список терминалов"),
+  T("list_workspace_scripts","o",101,"скрипты воркспейса"),
+  T("kill_agent","o",97,"убить сессию навсегда"),
+  T("create_terminal","o",97,"новый терминал"),
+  T("run_schedule_once","s",81,"внеплановый запуск"),
+  T("delete_heartbeat","s",78,"удалить пульс"),
+  T("schedule_logs","s",76,"логи расписания"),
+  T("kill_terminal","o",72,"убить терминал"),
+  T("inspect_schedule","s",72,"расписание + история"),
+  T("list_models","o",71,"модели провайдера"),
+  T("list_agent_subscriptions","o",70,"мои подписки"),
+  T("pause_schedule","s",69,"пауза расписания"),
+  T("resume_schedule","s",69,"продолжить расписание"),
+  T("delete_schedule","s",69,"удалить расписание"),
+  T("list_pending_permissions","o",69,"ожидающие разрешения"),
+  T("list_providers","o",66,"провайдеры демона"),
+  T("list_hosts","o",65,"хосты fleet"),
+  T("list_schedules","s",62,"все расписания"),
+  T("subscribe_change_request","c",162,"следить за PR/MR"),
+  T("unsubscribe_change_request","c",75,"перестать следить"),
+  T("browser_list_hosts","b",86,"браузерные хосты"),
+  T("browser_list_tabs","b",85,"открытые табы"),
+];
+const GN = { o: "orchestration", s: "schedules", c: "changeRequests", b: "browser" };
+const fmt = n => n.toLocaleString("ru-RU");
+const gid = q => document.querySelector(q);
+const gState = id => groups.find(g => g.id === id).on;
+
+function renderGroups() {
+  gid("#groups").innerHTML = groups.map((g, i) => `
+    <div class="row">
+      <div><div class="name">${g.name} <span class="chip">${g.n} инстр.</span></div>
+        <div class="desc">${g.desc}</div></div>
+      <div class="meta"><span class="chip save">−${fmt(g.tok)} tok</span>
+        <div class="sw ${g.on ? "on" : ""}" data-g="${i}"></div></div>
+    </div>`).join("");
+  gid("#groups").querySelectorAll(".sw").forEach(sw => sw.onclick = () => {
+    groups[sw.dataset.g].on = !groups[sw.dataset.g].on; renderAll();
+  });
+}
+function renderTools() {
+  const q = gid("#q").value.toLowerCase();
+  const list = tools.filter(t => !q || t.name.includes(q) || t.desc.includes(q));
+  gid("#tools").innerHTML = list.map(t => {
+    const gOn = gState(GN[t.g]);
+    const on = gOn && t.on;
+    return `<div class="row ${on ? "" : "off"}">
+      <div><div class="name">${t.name} <span class="chip gr">${ {o:"orch",s:"sched",c:"PR",b:"browser"}[t.g] }</span></div>
+        <div class="desc">${t.desc}</div></div>
+      <div class="meta"><span class="chip">${t.tok} tok</span>
+        <div class="sw ${on ? "on" : ""} ${gOn ? "" : "lock"}" data-t="${t.name}"></div></div>
+    </div>`;
+  }).join("") || `<div class="note">Ничего не найдено</div>`;
+  gid("#toolcount").textContent = `включено: ${activeCount()} / ${tools.length}`;
+  gid("#tools").querySelectorAll(".sw").forEach(sw => sw.onclick = () => {
+    const t = tools.find(x => x.name === sw.dataset.t);
+    if (!gState(GN[t.g])) return;
+    t.on = !t.on; renderAll();
+  });
+}
+const activeCount = () => tools.filter(t => gState(GN[t.g]) && t.on).length;
+function renderCounter() {
+  const after = FIXED + groups.filter(g => g.on).reduce((s, g) => s + g.tok, 0)
+    - tools.filter(t => gState(GN[t.g]) && !t.on).reduce((s, t) => s + t.tok, 0);
+  const d = BASE - after;
+  gid("#cur").textContent = fmt(BASE);
+  gid("#after").textContent = fmt(after);
+  gid("#delta").textContent = `−${fmt(d)} tok (${Math.round(d / BASE * 100)}%)`;
+  gid("#dk-active").textContent = `${activeCount()} / ${tools.length}`;
+  gid("#dk-tok").textContent = `≈${fmt(after)} tok`;
+  gid("#dk-man").textContent = tools.filter(t => gState(GN[t.g]) && !t.on).length;
+  gid("#dk-groups").textContent = `${groups.filter(g => g.on).length}/4 on`;
+}
+function renderAll() { renderGroups(); renderTools(); renderCounter(); }
+gid("#q").oninput = renderTools;
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+  t.classList.add("active");
+  [1,2,3].forEach(i => gid("#tab" + i).classList.add("hidden"));
+  gid("#tab" + t.dataset.t).classList.remove("hidden");
+});
+renderAll();
+</script>
+</body>
+</html>
