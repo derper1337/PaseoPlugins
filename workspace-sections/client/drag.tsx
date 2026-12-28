@@ -10,9 +10,12 @@ export type DragPayload =
 export type PayloadKind = DragPayload["kind"];
 
 export interface DropTargetInfo {
-  kind: "section" | "unsorted";
+  kind: "section" | "unsorted" | "row";
   sectionId?: string;
-  index?: number;
+  /** For "row": the workspace being dropped onto (insert before/after it by `half`). */
+  rowKey?: string;
+  /** For "row": all workspace keys of the same project group, in displayed order. */
+  siblings?: readonly string[];
 }
 
 export interface ActiveDrop {
@@ -63,11 +66,26 @@ export interface DragController {
 /** Pixels of pointer travel before a press turns into a drag. */
 const CLAIM_DISTANCE = 4;
 
+/**
+ * Pointer position in window (viewport) coordinates. Drop zones are measured with
+ * getBoundingClientRect, which is also viewport-relative, so both sides must use the
+ * same space. `pageX/pageY` include document scroll and would miss when the app shell
+ * is scrolled; `clientX/clientY` are always viewport-relative.
+ */
+function pointerOf(event: GestureResponderEvent): { x: number; y: number } {
+  const raw = event.nativeEvent as unknown as { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
+  if (typeof raw.clientX === "number" && typeof raw.clientY === "number") {
+    return { x: raw.clientX, y: raw.clientY };
+  }
+  return { x: raw.pageX ?? 0, y: raw.pageY ?? 0 };
+}
+
 export function useDragController(onDrop: DropDropHandler): DragController {
-  const dbg = (tag: string) => {
+  const dbg = (tag: string, extra?: unknown) => {
     const host = globalThis as { __dragDebug?: boolean; __dbg?: string[] };
     if (host.__dragDebug) {
-      host.__dbg = (host.__dbg || []).concat(tag);
+      const line = extra === undefined ? tag : `${tag} ${JSON.stringify(extra)}`;
+      host.__dbg = (host.__dbg || []).slice(-200).concat(line);
     }
   };
   const zonesRef = useRef(
@@ -104,6 +122,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       if (typeof syncNode.getBoundingClientRect === "function") {
         const rect = syncNode.getBoundingClientRect();
         rectsRef.current.set(key, { y: rect.top, h: rect.height });
+        dbg("zone", { key, top: Math.round(rect.top), h: Math.round(rect.height) });
       } else {
         node.measureInWindow((_x, y, _width, h) => rectsRef.current.set(key, { y, h }));
       }
@@ -113,6 +132,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   const hitTest = useCallback((): ActiveDrop | null => {
     const kind = dragRef.current?.payload.kind;
     if (!kind) return null;
+    dbg("hit", { y: Math.round(pointerRef.current), zones: rectsRef.current.size });
     let best: ActiveDrop | null = null;
     let bestPriority = Number.POSITIVE_INFINITY;
     for (const [key, rect] of rectsRef.current) {
@@ -153,20 +173,22 @@ export function useDragController(onDrop: DropDropHandler): DragController {
         return want;
       },
       onResponderGrant: (event) => {
-        dbg("ownGrant");
-        grant = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY, t: Date.now() };
-        pointerRef.current = event.nativeEvent.pageY;
-        pointerY.setValue(event.nativeEvent.pageY);
+        const p = pointerOf(event);
+        dbg("ownGrant", p);
+        grant = { x: p.x, y: p.y, t: Date.now() };
+        pointerRef.current = p.y;
+        pointerY.setValue(p.y);
       },
       onResponderMove: (event) => {
+        const p = pointerOf(event);
         dbg("ownMove");
-        pointerRef.current = event.nativeEvent.pageY;
-        pointerY.setValue(event.nativeEvent.pageY);
+        pointerRef.current = p.y;
+        pointerY.setValue(p.y);
         if (opts?.disabled) return;
         const start = grant;
         if (!start) return;
         if (!dragRef.current) {
-          const dist = Math.hypot(event.nativeEvent.pageX - start.x, event.nativeEvent.pageY - start.y);
+          const dist = Math.hypot(p.x - start.x, p.y - start.y);
           if (dist > CLAIM_DISTANCE) {
             dragRef.current = { payload, active: true };
             setDrag({ payload, active: true });
@@ -182,10 +204,13 @@ export function useDragController(onDrop: DropDropHandler): DragController {
         }
       },
       onResponderRelease: (event) => {
-        dbg(`ownRelease:active=${!!dragRef.current?.active}`);
+        dbg(`ownRelease:active=${!!dragRef.current?.active}`, { y: Math.round(pointerRef.current) });
         const current = dragRef.current;
         const start = grant;
+        // Zones may have scrolled or re-laid out during the drag: re-measure right before resolving.
+        if (current?.active) measureAll();
         const target = current?.active ? hitTest() : null;
+        dbg("dropTarget", target ? { key: target.key, half: target.half } : null);
         const zone = target ? zonesRef.current.get(target.key) : undefined;
         reset();
         if (current?.active && target && zone) {
@@ -197,7 +222,8 @@ export function useDragController(onDrop: DropDropHandler): DragController {
           return;
         }
         if (opts?.onTap && start) {
-          const dist = Math.hypot(event.nativeEvent.pageX - start.x, event.nativeEvent.pageY - start.y);
+          const p = pointerOf(event);
+          const dist = Math.hypot(p.x - start.x, p.y - start.y);
           if (dist <= CLAIM_DISTANCE && Date.now() - start.t < 600) opts.onTap();
         }
       },

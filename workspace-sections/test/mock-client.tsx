@@ -6,6 +6,7 @@ import { runQuery } from "./query";
 export type LogEntry = string;
 
 const listeners = new Set<() => void>();
+// Immutable snapshot per state change (what the real hooks deliver); subscribers re-render on a new reference.
 let snapshotCache: Store | null = null;
 function emit() {
   snapshotCache = null;
@@ -45,6 +46,7 @@ const projectNames: Record<string, string> = {
 export interface Store {
   sections: { id: string; title: string; icon?: string }[];
   collapsed: string[];
+  order: string[];
   workspaces: any[];
   agents: any[];
   log: LogEntry[];
@@ -53,6 +55,7 @@ export interface Store {
 const store: Store = {
   sections: sectionsFixture.map((s) => ({ ...s })),
   collapsed: [],
+  order: [],
   workspaces: workspaceSeeds.map((seed) => ({
     ref: ref("workspace", seed.id),
     hostId,
@@ -93,6 +96,21 @@ export function __subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+function buildSnapshot(): Store {
+  return {
+    sections: store.sections.map((s) => ({ ...s })),
+    collapsed: [...store.collapsed],
+    order: [...store.order],
+    workspaces: [...store.workspaces],
+    agents: [...store.agents],
+    log: [...store.log],
+  };
+}
+function getSnapshot(): Store {
+  if (snapshotCache == null) snapshotCache = buildSnapshot();
+  return snapshotCache;
+}
 export function __log(entry: LogEntry) {
   store.log = [entry, ...store.log].slice(0, 8);
   emit();
@@ -103,21 +121,18 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function getSnapshot() {
-  return store;
-}
-
 export function useSettings(_definition: unknown) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
     status: "ready" as const,
-    values: { sections: snapshot.sections, collapsed: snapshot.collapsed },
+    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order },
     revision: "r1",
     saving: false,
     saveError: null,
     save: async (values: any) => {
       store.sections = values.sections;
       store.collapsed = values.collapsed;
+      store.order = values.order ?? [];
       __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;

@@ -35583,6 +35583,7 @@
   var store = {
     sections: sectionsFixture.map((s) => ({ ...s })),
     collapsed: [],
+    order: [],
     workspaces: workspaceSeeds.map((seed) => ({
       ref: ref("workspace", seed.id),
       hostId,
@@ -35622,6 +35623,20 @@
     listeners2.add(listener);
     return () => listeners2.delete(listener);
   }
+  function buildSnapshot() {
+    return {
+      sections: store.sections.map((s) => ({ ...s })),
+      collapsed: [...store.collapsed],
+      order: [...store.order],
+      workspaces: [...store.workspaces],
+      agents: [...store.agents],
+      log: [...store.log]
+    };
+  }
+  function getSnapshot() {
+    if (snapshotCache == null) snapshotCache = buildSnapshot();
+    return snapshotCache;
+  }
   function __log(entry) {
     store.log = [entry, ...store.log].slice(0, 8);
     emit();
@@ -35630,20 +35645,18 @@
     listeners2.add(listener);
     return () => listeners2.delete(listener);
   }
-  function getSnapshot() {
-    return store;
-  }
   function useSettings(_definition) {
     const snapshot = (0, import_react29.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     return {
       status: "ready",
-      values: { sections: snapshot.sections, collapsed: snapshot.collapsed },
+      values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order },
       revision: "r1",
       saving: false,
       saveError: null,
       save: async (values) => {
         store.sections = values.sections;
         store.collapsed = values.collapsed;
+        store.order = values.order ?? [];
         __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
         emit();
         return true;
@@ -55427,7 +55440,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
 
   // shared/layout.ts
-  var BUILD = "v11";
+  var BUILD = "v13";
   var SECTION_METADATA_KEY = "workspaceSection";
   var UNSORTED_KEY = "__unsorted";
   var sectionSchema = external_exports.object({
@@ -55443,7 +55456,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     schema: external_exports.object({
       sections: external_exports.array(sectionSchema).default([]),
       /** Collapsed group keys: section ids plus UNSORTED_KEY. */
-      collapsed: external_exports.array(external_exports.string()).default([])
+      collapsed: external_exports.array(external_exports.string()).default([]),
+      /** Manual session order as workspace keys; sessions absent from it keep name order after these. */
+      order: external_exports.array(external_exports.string()).default([])
     })
   });
 
@@ -55488,11 +55503,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var import_react31 = __toESM(require_react());
   var import_jsx_runtime21 = __toESM(require_jsx_runtime());
   var CLAIM_DISTANCE = 4;
+  function pointerOf(event2) {
+    const raw = event2.nativeEvent;
+    if (typeof raw.clientX === "number" && typeof raw.clientY === "number") {
+      return { x: raw.clientX, y: raw.clientY };
+    }
+    return { x: raw.pageX ?? 0, y: raw.pageY ?? 0 };
+  }
   function useDragController(onDrop) {
-    const dbg = (tag) => {
+    const dbg = (tag, extra) => {
       const host = globalThis;
       if (host.__dragDebug) {
-        host.__dbg = (host.__dbg || []).concat(tag);
+        const line = extra === void 0 ? tag : `${tag} ${JSON.stringify(extra)}`;
+        host.__dbg = (host.__dbg || []).slice(-200).concat(line);
       }
     };
     const zonesRef = (0, import_react31.useRef)(
@@ -55516,6 +55539,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         if (typeof syncNode.getBoundingClientRect === "function") {
           const rect = syncNode.getBoundingClientRect();
           rectsRef.current.set(key, { y: rect.top, h: rect.height });
+          dbg("zone", { key, top: Math.round(rect.top), h: Math.round(rect.height) });
         } else {
           node2.measureInWindow((_x, y, _width, h) => rectsRef.current.set(key, { y, h }));
         }
@@ -55524,6 +55548,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const hitTest = (0, import_react31.useCallback)(() => {
       const kind = dragRef.current?.payload.kind;
       if (!kind) return null;
+      dbg("hit", { y: Math.round(pointerRef.current), zones: rectsRef.current.size });
       let best = null;
       let bestPriority = Number.POSITIVE_INFINITY;
       for (const [key, rect] of rectsRef.current) {
@@ -55561,20 +55586,22 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           return want;
         },
         onResponderGrant: (event2) => {
-          dbg("ownGrant");
-          grant = { x: event2.nativeEvent.pageX, y: event2.nativeEvent.pageY, t: Date.now() };
-          pointerRef.current = event2.nativeEvent.pageY;
-          pointerY.setValue(event2.nativeEvent.pageY);
+          const p = pointerOf(event2);
+          dbg("ownGrant", p);
+          grant = { x: p.x, y: p.y, t: Date.now() };
+          pointerRef.current = p.y;
+          pointerY.setValue(p.y);
         },
         onResponderMove: (event2) => {
+          const p = pointerOf(event2);
           dbg("ownMove");
-          pointerRef.current = event2.nativeEvent.pageY;
-          pointerY.setValue(event2.nativeEvent.pageY);
+          pointerRef.current = p.y;
+          pointerY.setValue(p.y);
           if (opts2?.disabled) return;
           const start = grant;
           if (!start) return;
           if (!dragRef.current) {
-            const dist = Math.hypot(event2.nativeEvent.pageX - start.x, event2.nativeEvent.pageY - start.y);
+            const dist = Math.hypot(p.x - start.x, p.y - start.y);
             if (dist > CLAIM_DISTANCE) {
               dragRef.current = { payload, active: true };
               setDrag({ payload, active: true });
@@ -55590,10 +55617,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           }
         },
         onResponderRelease: (event2) => {
-          dbg(`ownRelease:active=${!!dragRef.current?.active}`);
+          dbg(`ownRelease:active=${!!dragRef.current?.active}`, { y: Math.round(pointerRef.current) });
           const current = dragRef.current;
           const start = grant;
+          if (current?.active) measureAll();
           const target = current?.active ? hitTest() : null;
+          dbg("dropTarget", target ? { key: target.key, half: target.half } : null);
           const zone = target ? zonesRef.current.get(target.key) : void 0;
           reset();
           if (current?.active && target && zone) {
@@ -55605,7 +55634,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             return;
           }
           if (opts2?.onTap && start) {
-            const dist = Math.hypot(event2.nativeEvent.pageX - start.x, event2.nativeEvent.pageY - start.y);
+            const p = pointerOf(event2);
+            const dist = Math.hypot(p.x - start.x, p.y - start.y);
             if (dist <= CLAIM_DISTANCE && Date.now() - start.t < 600) opts2.onTap();
           }
         },
@@ -55948,7 +55978,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   function ProjectHeading({
     reference,
-    view
+    view,
+    trailing = false,
+    onlyNew = false
   }) {
     const project = useProject(reference);
     const open2 = (0, import_react33.useCallback)(
@@ -55964,6 +55996,22 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       [view.theme]
     );
     if (!project) return null;
+    if (onlyNew) {
+      return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+        MemoedPressable,
+        {
+          accessibilityRole: "button",
+          accessibilityLabel: `New workspace in ${project.displayName}`,
+          onPress: open2,
+          style: (state) => ({
+            borderRadius: 6,
+            backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+            cursor: "pointer"
+          }),
+          children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Heading, { title: "+ New workspace", view })
+        }
+      );
+    }
     return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(View, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
         MemoedPressable,
@@ -55989,7 +56037,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           ]
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+      trailing ? null : /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
         MemoedPressable,
         {
           accessibilityRole: "button",
@@ -56004,6 +56052,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         }
       )
     ] });
+  }
+  function NewWorkspaceRow({ projectKey, title, view }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ProjectGroupHeading, { projectKey, title, view, newWorkspaceOnly: true });
   }
   function Heading({ title, view }) {
     const style = (0, import_react33.useMemo)(
@@ -56021,21 +56072,71 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function Rows({
     items,
     view,
-    controller
+    controller,
+    ordered = false
   }) {
-    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(import_jsx_runtime23.Fragment, { children: items.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(WorkspaceRow, { reference, view, controller }, reference.key)) });
+    const siblings = (0, import_react33.useMemo)(() => items.map((item) => item.key), [items]);
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(import_jsx_runtime23.Fragment, { children: items.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+      RowDropZone,
+      {
+        controller,
+        reference,
+        siblings,
+        enabled: ordered,
+        view
+      },
+      reference.key
+    )) });
+  }
+  function RowDropZone({
+    controller,
+    reference,
+    siblings,
+    enabled,
+    view
+  }) {
+    const zoneKey = `row:${reference.key}`;
+    const info = (0, import_react33.useMemo)(
+      () => ({ kind: "row", rowKey: reference.key, siblings }),
+      [reference.key, siblings]
+    );
+    const indicator = (() => {
+      const drop = controller.activeDrop;
+      if (!enabled || !controller.drag?.active || !drop || drop.key !== zoneKey) return "none";
+      if (controller.drag.payload.kind !== "workspace") return "none";
+      return drop.half === "before" ? "top" : "bottom";
+    })();
+    if (!enabled) return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(WorkspaceRow, { reference, view, controller });
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+      DropZone,
+      {
+        controller,
+        zoneKey,
+        info,
+        accepts: "workspace",
+        priority: 0,
+        indicator,
+        accent: view.theme.colors.accent,
+        tint: view.theme.colors.surface1,
+        style: { borderRadius: 6 },
+        children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(WorkspaceRow, { reference, view, controller })
+      }
+    );
   }
   function ProjectGroupHeading({
     projectKey,
     title,
-    view
+    view,
+    trailing = false,
+    newWorkspaceOnly = false
   }) {
     const projects = useProjects({ orderBy: "displayName" });
     const reference = (0, import_react33.useMemo)(
       () => projects.find((project) => project.key === projectKey) ?? null,
       [projects, projectKey]
     );
-    if (reference) return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ProjectHeading, { reference, view });
+    if (reference) return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ProjectHeading, { reference, view, trailing, onlyNew: newWorkspaceOnly });
+    if (newWorkspaceOnly) return null;
     return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Heading, { title: title ?? projectKey, view });
   }
 
@@ -56073,6 +56174,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var import_jsx_runtime25 = __toESM(require_jsx_runtime());
   var isAssigned = (item, sectionId) => !item.pinnedAt && String(item.metadata[SECTION_METADATA_KEY] ?? "") === sectionId;
   var byName = { orderBy: "name" };
+  function applyManualOrder(group, order) {
+    if (!order || order.length === 0) return group;
+    const rank = (key) => {
+      const index = order.indexOf(key);
+      return index === -1 ? Number.POSITIVE_INFINITY : index;
+    };
+    const items = [...group.items].sort((a, b) => {
+      const ra = rank(a.key);
+      const rb = rank(b.key);
+      if (ra !== rb) return ra - rb;
+      return 0;
+    });
+    return { ...group, items };
+  }
   function sortProjectGroups(groups) {
     return [...groups].sort((a, b) => {
       if (a.key === "__noproject") return 1;
@@ -56083,11 +56198,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function ProjectGroup({
     group,
     view,
-    controller
+    controller,
+    order
   }) {
+    const sorted = (0, import_react35.useMemo)(() => applyManualOrder(group, order), [group, order]);
     return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(View, { children: [
-      group.key === "__noproject" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Heading, { title: "No project", view }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroupHeading, { projectKey: group.key, title: group.title, view }),
-      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Rows, { items: group.items, view, controller })
+      group.key === "__noproject" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Heading, { title: "No project", view }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroupHeading, { projectKey: group.key, title: group.title, view, trailing: true }),
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Rows, { items: sorted.items, view, controller, ordered: true }),
+      group.key === "__noproject" ? null : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(NewWorkspaceRow, { projectKey: group.key, title: group.title, view })
     ] });
   }
   function useSectionIndicator(controller, keys) {
@@ -56103,7 +56221,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     collapsed,
     onToggle,
     view,
-    controller
+    controller,
+    order
   }) {
     const counter = useWorkspaces({
       where: (item) => isAssigned(item, section.id),
@@ -56155,7 +56274,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               indicator
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Collapsible, { collapsed, children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroup, { group, view, controller }, group.key)) })
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Collapsible, { collapsed, children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroup, { group, view, controller, order }, group.key)) })
         ]
       }
     );
@@ -56165,7 +56284,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     collapsed,
     onToggle,
     view,
-    controller
+    controller,
+    order
   }) {
     const known = (0, import_react35.useMemo)(() => new Set(sectionIds), [sectionIds]);
     const groups = useWorkspaces({
@@ -56204,7 +56324,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               indicator
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Collapsible, { collapsed, children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroup, { group, view, controller }, group.key)) })
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Collapsible, { collapsed, children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ProjectGroup, { group, view, controller, order }, group.key)) })
         ]
       }
     );
@@ -56226,10 +56346,38 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       },
       [settings]
     );
+    const reorderSession = (0, import_react35.useCallback)(
+      (movedKey, beforeKey, half, siblings) => {
+        if (settings.status !== "ready") return;
+        if (!beforeKey || beforeKey === movedKey) return;
+        const saved = settings.values.order ?? [];
+        const rank = (key) => {
+          const index = saved.indexOf(key);
+          return index === -1 ? Number.POSITIVE_INFINITY : index;
+        };
+        const group = [...siblings].sort((a, b) => {
+          const ra = rank(a);
+          const rb = rank(b);
+          return ra === rb ? 0 : ra - rb;
+        });
+        const without = group.filter((key) => key !== movedKey);
+        let at = without.indexOf(beforeKey);
+        if (at === -1) return;
+        if (half === "after") at += 1;
+        without.splice(at, 0, movedKey);
+        const others = saved.filter((key) => !without.includes(key));
+        void settings.save({ ...settings.values, order: [...without, ...others] }, settings.revision);
+      },
+      [settings]
+    );
     const controller = useDragController(
       (0, import_react35.useCallback)(
         (payload, target) => {
           if (payload.kind === "workspace") {
+            if (target.info.kind === "row") {
+              reorderSession(payload.ref.key, target.info.rowKey ?? null, target.half, target.info.siblings ?? []);
+              return;
+            }
             const to2 = target.info.kind === "unsorted" ? null : target.info.sectionId ?? null;
             assign.mutate({ reference: payload.ref, to: to2 });
             return;
@@ -56316,7 +56464,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 collapsed: collapsed.has(section.id),
                 onToggle: () => toggleCollapsed(section.id),
                 view,
-                controller
+                controller,
+                order: settings.values.order ?? []
               },
               section.id
             )),
@@ -56327,7 +56476,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 collapsed: collapsed.has(UNSORTED_KEY),
                 onToggle: () => toggleCollapsed(UNSORTED_KEY),
                 view,
-                controller
+                controller,
+                order: settings.values.order ?? []
               }
             ),
             settings.saveError ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(Text, { style, children: settings.saveError }) : null,

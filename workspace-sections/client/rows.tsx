@@ -214,9 +214,15 @@ export function WorkspaceRow({
 export function ProjectHeading({
   reference,
   view,
+  trailing = false,
+  onlyNew = false,
 }: {
   reference: ProjectRef;
   view: PluginSidebarViewProps;
+  /** When true, only the project title renders; the New workspace action moves below the rows. */
+  trailing?: boolean;
+  /** When true, only the New workspace action renders (placed after the sessions). */
+  onlyNew?: boolean;
 }) {
   const project = useProject(reference);
   const open = useCallback(
@@ -232,6 +238,22 @@ export function ProjectHeading({
     [view.theme],
   );
   if (!project) return null;
+  if (onlyNew) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`New workspace in ${project.displayName}`}
+        onPress={open}
+        style={(state: { pressed: boolean; hovered?: boolean }) => ({
+          borderRadius: 6,
+          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+          cursor: "pointer" as const,
+        })}
+      >
+        <Heading title="+ New workspace" view={view} />
+      </Pressable>
+    );
+  }
   return (
     <View>
       <Pressable
@@ -256,20 +278,27 @@ export function ProjectHeading({
           {project.displayName}
         </Text>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`New workspace in ${project.displayName}`}
-        onPress={open}
-        style={(state: { pressed: boolean; hovered?: boolean }) => ({
-          borderRadius: 6,
-          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
-          cursor: "pointer" as const,
-        })}
-      >
-        <Heading title="+ New workspace" view={view} />
-      </Pressable>
+      {trailing ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`New workspace in ${project.displayName}`}
+          onPress={open}
+          style={(state: { pressed: boolean; hovered?: boolean }) => ({
+            borderRadius: 6,
+            backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+            cursor: "pointer" as const,
+          })}
+        >
+          <Heading title="+ New workspace" view={view} />
+        </Pressable>
+      )}
     </View>
   );
+}
+
+/** The "New workspace" action for a project group, rendered after its sessions. */
+export function NewWorkspaceRow({ projectKey, title, view }: { projectKey: string; title: string | null; view: PluginSidebarViewProps }) {
+  return <ProjectGroupHeading projectKey={projectKey} title={title} view={view} newWorkspaceOnly />;
 }
 
 export function Heading({ title, view }: { title: string; view: PluginSidebarViewProps }) {
@@ -294,17 +323,70 @@ export function Rows({
   items,
   view,
   controller,
+  ordered = false,
 }: {
   items: readonly WorkspaceRef[];
   view: PluginSidebarViewProps;
   controller: DragController;
+  /** When true each row is also an ordering drop zone (drop on the upper/lower half inserts before/after). */
+  ordered?: boolean;
 }) {
+  const siblings = useMemo(() => items.map((item) => item.key), [items]);
   return (
     <>
       {items.map((reference) => (
-        <WorkspaceRow key={reference.key} reference={reference} view={view} controller={controller} />
+        <RowDropZone
+          key={reference.key}
+          controller={controller}
+          reference={reference}
+          siblings={siblings}
+          enabled={ordered}
+          view={view}
+        />
       ))}
     </>
+  );
+}
+
+function RowDropZone({
+  controller,
+  reference,
+  siblings,
+  enabled,
+  view,
+}: {
+  controller: DragController;
+  reference: WorkspaceRef;
+  siblings: readonly string[];
+  enabled: boolean;
+  view: PluginSidebarViewProps;
+}) {
+  const zoneKey = `row:${reference.key}`;
+  const info = useMemo<DropTargetInfo>(
+    () => ({ kind: "row", rowKey: reference.key, siblings }),
+    [reference.key, siblings],
+  );
+  const indicator: DropIndicator = (() => {
+    const drop = controller.activeDrop;
+    if (!enabled || !controller.drag?.active || !drop || drop.key !== zoneKey) return "none";
+    if (controller.drag.payload.kind !== "workspace") return "none";
+    return drop.half === "before" ? "top" : "bottom";
+  })();
+  if (!enabled) return <WorkspaceRow reference={reference} view={view} controller={controller} />;
+  return (
+    <DropZone
+      controller={controller}
+      zoneKey={zoneKey}
+      info={info}
+      accepts="workspace"
+      priority={0}
+      indicator={indicator}
+      accent={view.theme.colors.accent}
+      tint={view.theme.colors.surface1}
+      style={{ borderRadius: 6 }}
+    >
+      <WorkspaceRow reference={reference} view={view} controller={controller} />
+    </DropZone>
   );
 }
 
@@ -313,16 +395,21 @@ export function ProjectGroupHeading({
   projectKey,
   title,
   view,
+  trailing = false,
+  newWorkspaceOnly = false,
 }: {
   projectKey: string;
   title: string | null;
   view: PluginSidebarViewProps;
+  trailing?: boolean;
+  newWorkspaceOnly?: boolean;
 }) {
   const projects = useProjects({ orderBy: "displayName" });
   const reference = useMemo(
     () => projects.find((project) => project.key === projectKey) ?? null,
     [projects, projectKey],
   );
-  if (reference) return <ProjectHeading reference={reference} view={view} />;
+  if (reference) return <ProjectHeading reference={reference} view={view} trailing={trailing} onlyNew={newWorkspaceOnly} />;
+  if (newWorkspaceOnly) return null;
   return <Heading title={title ?? projectKey} view={view} />;
 }

@@ -10,7 +10,7 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { BUILD, SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
-import { DividerHeader, Heading, ProjectGroupHeading, Rows } from "./rows";
+import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
 import {
   DropZone,
   useDragController,
@@ -27,6 +27,22 @@ const isAssigned = (
 
 const byName = { orderBy: "name" as const };
 
+/** Apply the user's manual session order inside one project group; unknown keys keep name order at the end. */
+function applyManualOrder(group: Group<WorkspaceRef>, order: readonly string[] | undefined): Group<WorkspaceRef> {
+  if (!order || order.length === 0) return group;
+  const rank = (key: string) => {
+    const index = order.indexOf(key);
+    return index === -1 ? Number.POSITIVE_INFINITY : index;
+  };
+  const items = [...group.items].sort((a, b) => {
+    const ra = rank(a.key);
+    const rb = rank(b.key);
+    if (ra !== rb) return ra - rb;
+    return 0;
+  });
+  return { ...group, items };
+}
+
 function sortProjectGroups(groups: readonly Group<WorkspaceRef>[]): Group<WorkspaceRef>[] {
   return [...groups].sort((a, b) => {
     if (a.key === "__noproject") return 1;
@@ -39,19 +55,25 @@ function ProjectGroup({
   group,
   view,
   controller,
+  order,
 }: {
   group: Group<WorkspaceRef>;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
+  order: readonly string[];
 }) {
+  const sorted = useMemo(() => applyManualOrder(group, order), [group, order]);
   return (
     <View>
       {group.key === "__noproject" ? (
         <Heading title="No project" view={view} />
       ) : (
-        <ProjectGroupHeading projectKey={group.key} title={group.title} view={view} />
+        <ProjectGroupHeading projectKey={group.key} title={group.title} view={view} trailing />
       )}
-      <Rows items={group.items} view={view} controller={controller} />
+      <Rows items={sorted.items} view={view} controller={controller} ordered />
+      {group.key === "__noproject" ? null : (
+        <NewWorkspaceRow projectKey={group.key} title={group.title} view={view} />
+      )}
     </View>
   );
 }
@@ -78,6 +100,7 @@ function SectionBlock({
   onToggle,
   view,
   controller,
+  order,
 }: {
   section: Section;
   index: number;
@@ -85,6 +108,7 @@ function SectionBlock({
   onToggle: () => void;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
+  order: readonly string[];
 }) {
   const counter = useWorkspaces({
     where: (item) => isAssigned(item, section.id),
@@ -137,7 +161,7 @@ function SectionBlock({
       />
       <Collapsible collapsed={collapsed}>
         {sorted.map((group) => (
-          <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
+          <ProjectGroup key={group.key} group={group} view={view} controller={controller} order={order} />
         ))}
       </Collapsible>
     </DropZone>
@@ -151,12 +175,14 @@ function UnsortedBlock({
   onToggle,
   view,
   controller,
+  order,
 }: {
   sectionIds: readonly string[];
   collapsed: boolean;
   onToggle: () => void;
   view: PluginSidebarViewProps;
   controller: ReturnType<typeof useDragController>;
+  order: readonly string[];
 }) {
   const known = useMemo(() => new Set(sectionIds), [sectionIds]);
   const groups = useWorkspaces({
@@ -196,7 +222,7 @@ function UnsortedBlock({
       />
       <Collapsible collapsed={collapsed}>
         {sorted.map((group) => (
-          <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
+          <ProjectGroup key={group.key} group={group} view={view} controller={controller} order={order} />
         ))}
       </Collapsible>
     </DropZone>
@@ -224,10 +250,41 @@ export function SectionsView(view: PluginSidebarViewProps) {
     [settings],
   );
 
+  const reorderSession = useCallback(
+    (movedKey: string, beforeKey: string | null, half: "before" | "after", siblings: readonly string[]) => {
+      if (settings.status !== "ready") return;
+      if (!beforeKey || beforeKey === movedKey) return;
+      // Build the group's effective order (manual rank first, then the displayed order),
+      // then insert the moved row relative to its target. Persist the group's order.
+      const saved = settings.values.order ?? [];
+      const rank = (key: string) => {
+        const index = saved.indexOf(key);
+        return index === -1 ? Number.POSITIVE_INFINITY : index;
+      };
+      const group = [...siblings].sort((a, b) => {
+        const ra = rank(a);
+        const rb = rank(b);
+        return ra === rb ? 0 : ra - rb;
+      });
+      const without = group.filter((key) => key !== movedKey);
+      let at = without.indexOf(beforeKey);
+      if (at === -1) return;
+      if (half === "after") at += 1;
+      without.splice(at, 0, movedKey);
+      const others = saved.filter((key) => !without.includes(key));
+      void settings.save({ ...settings.values, order: [...without, ...others] }, settings.revision);
+    },
+    [settings],
+  );
+
   const controller = useDragController(
     useCallback(
       (payload, target) => {
         if (payload.kind === "workspace") {
+          if (target.info.kind === "row") {
+            reorderSession(payload.ref.key, target.info.rowKey ?? null, target.half, target.info.siblings ?? []);
+            return;
+          }
           const to = target.info.kind === "unsorted" ? null : target.info.sectionId ?? null;
           assign.mutate({ reference: payload.ref, to });
           return;
@@ -334,6 +391,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
             onToggle={() => toggleCollapsed(section.id)}
             view={view}
             controller={controller}
+            order={settings.values.order ?? []}
           />
         ))}
 
@@ -343,6 +401,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
           onToggle={() => toggleCollapsed(UNSORTED_KEY)}
           view={view}
           controller={controller}
+          order={settings.values.order ?? []}
         />
         {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
         {assign.error ? <Text style={style}>{assign.error.message}</Text> : null}
