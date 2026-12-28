@@ -1,0 +1,9 @@
+{
+  "id": "workspace-sections",
+  "name": "Workspace sections",
+  "description": "Default-style workspace sidebar with draggable, collapsible divider sections.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  }
+}

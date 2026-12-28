@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { View, type GestureResponderEvent } from "react-native";
+import type { WorkspaceRef } from "@getpaseo/plugin/client";
+
+export type DragPayload =
+  | { kind: "workspace"; ref: WorkspaceRef; label: string }
+  | { kind: "section"; sectionId: string; label: string };
+
+export interface DropTargetInfo {
+  kind: "section" | "unsorted";
+  sectionId?: string;
+  index?: number;
+}
+
+export interface ActiveDrop {
+  key: string;
+  half: "before" | "after";
+}
+
+export interface Measurable {
+  measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
+}
+
+export type DropDropHandler = (
+  payload: DragPayload,
+  target: { key: string; info: DropTargetInfo; half: "before" | "after" },
+) => void;
+
+interface HandleProps {
+  onStartShouldSetResponderCapture: (event: GestureResponderEvent) => boolean;
+  onTouchStart: (event: GestureResponderEvent) => void;
+  onMoveShouldSetResponder: (event: GestureResponderEvent) => boolean;
+  onResponderGrant: (event: GestureResponderEvent) => void;
+  onResponderMove: (event: GestureResponderEvent) => void;
+  onResponderRelease: (event: GestureResponderEvent) => void;
+  onResponderTerminate: (event: GestureResponderEvent) => void;
+  onResponderTerminationRequest: () => boolean;
+}
+
+export interface DragController {
+  register(key: string, getRef: () => Measurable | null, getInfo: () => DropTargetInfo): void;
+  unregister(key: string): void;
+  remeasure(): void;
+  drag: { payload: DragPayload; active: boolean } | null;
+  activeDrop: ActiveDrop | null;
+  handles(payload: DragPayload, opts?: { disabled?: boolean }): HandleProps;
+}
+
+const CLAIM_DISTANCE = 8;
+
+export function useDragController(onDrop: DropDropHandler): DragController {
+  const zonesRef = useRef(
+    new Map<string, { getRef: () => Measurable | null; getInfo: () => DropTargetInfo }>(),
+  );
+  const rectsRef = useRef(new Map<string, { y: number; h: number }>());
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerRef = useRef(0);
+  const dragRef = useRef<{ payload: DragPayload; active: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ payload: DragPayload; active: boolean } | null>(null);
+  const [activeDrop, setActiveDrop] = useState<ActiveDrop | null>(null);
+  const onDropRef = useRef(onDrop);
+  onDropRef.current = onDrop;
+
+  const measureAll = useCallback(() => {
+    rectsRef.current.clear();
+    for (const [key, zone] of zonesRef.current) {
+      const node = zone.getRef();
+      if (!node) continue;
+      node.measureInWindow((_x, y, _width, h) => rectsRef.current.set(key, { y, h }));
+    }
+  }, []);
+
+  const hitTest = useCallback((): ActiveDrop | null => {
+    for (const [key, rect] of rectsRef.current) {
+      if (pointerRef.current >= rect.y && pointerRef.current <= rect.y + rect.h) {
+        return { key, half: pointerRef.current < rect.y + rect.h / 2 ? "before" : "after" };
+      }
+    }
+    return null;
+  }, []);
+
+  const reset = useCallback(() => {
+    dragRef.current = null;
+    startRef.current = null;
+    setDrag(null);
+    setActiveDrop(null);
+  }, []);
+
+  const register = useCallback<DragController["register"]>((key, getRef, getInfo) => {
+    zonesRef.current.set(key, { getRef, getInfo });
+  }, []);
+  const unregister = useCallback<DragController["unregister"]>((key) => {
+    zonesRef.current.delete(key);
+    rectsRef.current.delete(key);
+  }, []);
+
+  const handles = useCallback<DragController["handles"]>((payload, opts) => {
+    const distance = () => {
+      const start = startRef.current;
+      if (!start) return 0;
+      return Math.hypot(lastMove.x - start.x, lastMove.y - start.y);
+    };
+    let lastMove = { x: 0, y: 0 };
+    return {
+      onStartShouldSetResponderCapture: (event) => {
+        startRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+        return false;
+      },
+      onTouchStart: (event) => {
+        startRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+      },
+      onMoveShouldSetResponder: (event) => {
+        if (opts?.disabled || dragRef.current) return false;
+        lastMove = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+        if (!startRef.current) return false;
+        return distance() > CLAIM_DISTANCE;
+      },
+      onResponderGrant: () => {
+        if (dragRef.current) return;
+        dragRef.current = { payload, active: true };
+        setDrag({ payload, active: true });
+        measureAll();
+      },
+      onResponderMove: (event) => {
+        if (!dragRef.current) return;
+        pointerRef.current = event.nativeEvent.pageY;
+        const next = hitTest();
+        setActiveDrop((prev) =>
+          prev?.key === next?.key && prev?.half === next?.half ? prev : next,
+        );
+      },
+      onResponderRelease: () => {
+        const current = dragRef.current;
+        const target = current?.active ? hitTest() : null;
+        const zone = target ? zonesRef.current.get(target.key) : undefined;
+        reset();
+        if (current?.active && target && zone) {
+          onDropRef.current(current.payload, {
+            key: target.key,
+            info: zone.getInfo(),
+            half: target.half,
+          });
+        }
+      },
+      onResponderTerminate: reset,
+      onResponderTerminationRequest: () => false,
+    };
+  }, [hitTest, measureAll, reset, setDrag]);
+
+  return {
+    register,
+    unregister,
+    remeasure: measureAll,
+    drag,
+    activeDrop,
+    handles,
+  };
+}
+
+export function samePayload(a: DragPayload, b: DragPayload): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "workspace" && b.kind === "workspace") return a.ref.key === b.ref.key;
+  if (a.kind === "section" && b.kind === "section") return a.sectionId === b.sectionId;
+  return false;
+}
+
+export type DropIndicator = "none" | "tint" | "top" | "bottom";
+
+export function DropZone({
+  controller,
+  zoneKey,
+  info,
+  indicator,
+  accent,
+  tint,
+  style,
+  children,
+}: {
+  controller: DragController;
+  zoneKey: string;
+  info: DropTargetInfo;
+  indicator: DropIndicator;
+  accent: string;
+  tint: string;
+  style?: import("react-native").StyleProp<import("react-native").ViewStyle>;
+  children: ReactNode;
+}) {
+  const ref = useRef<ComponentRef<typeof View> | null>(null);
+  const infoRef = useRef(info);
+  infoRef.current = info;
+  useEffect(() => {
+    controller.register(zoneKey, () => ref.current, () => infoRef.current);
+    return () => controller.unregister(zoneKey);
+  }, [controller, zoneKey]);
+  return (
+    <View style={style} ref={ref}>
+      {children}
+      {indicator === "tint" ? (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", left: 4, right: 4, top: 0, bottom: 0, backgroundColor: tint }}
+        />
+      ) : null}
+      {indicator === "top" || indicator === "bottom" ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 8,
+            right: 8,
+            height: 2,
+            borderRadius: 1,
+            backgroundColor: accent,
+            ...(indicator === "top" ? { top: 0 } : { bottom: 0 }),
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
