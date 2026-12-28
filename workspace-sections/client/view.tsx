@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, Text, View } from "react-native";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import {
   usePaseo,
   useSettings,
@@ -10,8 +11,9 @@ import {
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import { SECTION_METADATA_KEY, UNSORTED_KEY, type Section, layout } from "../shared/layout";
-import { DividerHeader, Heading, ProjectGroupHeading, Rows, WorkspaceRow } from "./rows";
+import { DividerHeader, Heading, ProjectGroupHeading, Rows } from "./rows";
 import { useDragController, type DragPayload, type DropTargetInfo } from "./drag";
+import { Collapsible } from "./collapsible";
 
 const isAssigned = (
   item: { pinnedAt: string | null; metadata: Readonly<Record<string, unknown>> },
@@ -100,11 +102,11 @@ function SectionBlock({
         dragPayload={payload}
         zone={zone}
       />
-      {collapsed
-        ? null
-        : sorted.map((group) => (
-            <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
-          ))}
+      <Collapsible collapsed={collapsed}>
+        {sorted.map((group) => (
+          <ProjectGroup key={group.key} group={group} view={view} controller={controller} />
+        ))}
+      </Collapsible>
     </View>
   );
 }
@@ -149,7 +151,7 @@ function UnsortedBlock({
         dragPayload={null}
         zone={zone}
       />
-      {collapsed ? null : (
+      <Collapsible collapsed={collapsed}>
         <View>
           {groups.map((group) => {
             const missing = group.key !== "__nosection";
@@ -163,7 +165,7 @@ function UnsortedBlock({
             );
           })}
         </View>
-      )}
+      </Collapsible>
     </View>
   );
 }
@@ -253,49 +255,95 @@ export function SectionsView(view: PluginSidebarViewProps) {
   const collapsed = new Set(settings.values.collapsed);
   const sections = settings.values.sections;
 
+  const rootRef = useRef<ComponentRef<typeof View> | null>(null);
+  const rootY = useRef(new Animated.Value(0)).current;
+  const measureRoot = useCallback(() => {
+    rootRef.current?.measureInWindow((_x, y) => rootY.setValue(y));
+  }, []);
+  useEffect(() => {
+    measureRoot();
+  }, [measureRoot]);
+  const ghostTop = Animated.subtract(controller.pointerY, rootY);
+
   return (
-    <ScrollView
-      onScroll={() => {
-        if (controller.drag) controller.remeasure();
-      }}
-      scrollEventThrottle={100}
-    >
-      {pinned.length ? (
-        <View>
-          <DividerHeader
-            title="Pinned"
-            collapsed={pinnedCollapsed}
-            count={pinned.length}
-            onToggle={togglePinned}
+    <View style={{ flex: 1 }} ref={rootRef} onLayout={measureRoot}>
+      <ScrollView
+        onScroll={() => {
+          if (controller.drag) controller.remeasure();
+        }}
+        scrollEventThrottle={100}
+      >
+        {pinned.length ? (
+          <View>
+            <DividerHeader
+              title="Pinned"
+              collapsed={pinnedCollapsed}
+              count={pinned.length}
+              onToggle={togglePinned}
+              view={view}
+              controller={controller}
+              dragPayload={null}
+              zone={null}
+            />
+            <Collapsible collapsed={pinnedCollapsed}>
+              <Rows items={pinned} view={view} controller={controller} />
+            </Collapsible>
+          </View>
+        ) : null}
+
+        {sections.map((section, index) => (
+          <SectionBlock
+            key={section.id}
+            section={section}
+            index={index}
+            collapsed={collapsed.has(section.id)}
+            onToggle={() => toggleCollapsed(section.id)}
             view={view}
             controller={controller}
-            dragPayload={null}
-            zone={null}
           />
-          {pinnedCollapsed ? null : <Rows items={pinned} view={view} controller={controller} />}
-        </View>
-      ) : null}
+        ))}
 
-      {sections.map((section, index) => (
-        <SectionBlock
-          key={section.id}
-          section={section}
-          index={index}
-          collapsed={collapsed.has(section.id)}
-          onToggle={() => toggleCollapsed(section.id)}
+        <UnsortedBlock
+          sectionIds={sections.map((section) => section.id)}
+          collapsed={collapsed.has(UNSORTED_KEY)}
+          onToggle={() => toggleCollapsed(UNSORTED_KEY)}
           view={view}
           controller={controller}
         />
-      ))}
-
-      <UnsortedBlock
-        sectionIds={sections.map((section) => section.id)}
-        collapsed={collapsed.has(UNSORTED_KEY)}
-        onToggle={() => toggleCollapsed(UNSORTED_KEY)}
-        view={view}
-        controller={controller}
-      />
-      {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
-    </ScrollView>
+        {settings.saveError ? <Text style={style}>{settings.saveError}</Text> : null}
+      </ScrollView>
+      {controller.drag?.active ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 10,
+            right: 10,
+            top: ghostTop,
+            zIndex: 20,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              backgroundColor: view.theme.colors.surface2,
+              borderColor: view.theme.colors.border,
+              borderWidth: 1,
+              borderRadius: 8,
+              paddingVertical: 4,
+              paddingHorizontal: 10,
+              opacity: 0.95,
+            }}
+          >
+            <Icon name="GripVertical" size={12} color={view.theme.colors.foregroundMuted} />
+            <Text numberOfLines={1} style={{ color: view.theme.colors.foreground, fontSize: 12 }}>
+              {controller.drag.payload.label}
+            </Text>
+          </View>
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }

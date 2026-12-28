@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { View, type GestureResponderEvent } from "react-native";
+import { Animated, View, type GestureResponderEvent } from "react-native";
 import type { WorkspaceRef } from "@getpaseo/plugin/client";
 
 export type DragPayload =
@@ -43,6 +43,8 @@ export interface DragController {
   remeasure(): void;
   drag: { payload: DragPayload; active: boolean } | null;
   activeDrop: ActiveDrop | null;
+  /** Absolute page Y of the pointer, updated while a drag is in progress. */
+  pointerY: Animated.Value;
   handles(payload: DragPayload, opts?: { disabled?: boolean }): HandleProps;
 }
 
@@ -58,6 +60,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
   const dragRef = useRef<{ payload: DragPayload; active: boolean } | null>(null);
   const [drag, setDrag] = useState<{ payload: DragPayload; active: boolean } | null>(null);
   const [activeDrop, setActiveDrop] = useState<ActiveDrop | null>(null);
+  const pointerY = useRef(new Animated.Value(0)).current;
   const onDropRef = useRef(onDrop);
   onDropRef.current = onDrop;
 
@@ -115,8 +118,10 @@ export function useDragController(onDrop: DropDropHandler): DragController {
         if (!startRef.current) return false;
         return distance() > CLAIM_DISTANCE;
       },
-      onResponderGrant: () => {
+      onResponderGrant: (event) => {
         if (dragRef.current) return;
+        pointerRef.current = event.nativeEvent.pageY;
+        pointerY.setValue(event.nativeEvent.pageY);
         dragRef.current = { payload, active: true };
         setDrag({ payload, active: true });
         measureAll();
@@ -124,6 +129,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       onResponderMove: (event) => {
         if (!dragRef.current) return;
         pointerRef.current = event.nativeEvent.pageY;
+        pointerY.setValue(event.nativeEvent.pageY);
         const next = hitTest();
         setActiveDrop((prev) =>
           prev?.key === next?.key && prev?.half === next?.half ? prev : next,
@@ -153,6 +159,7 @@ export function useDragController(onDrop: DropDropHandler): DragController {
     remeasure: measureAll,
     drag,
     activeDrop,
+    pointerY,
     handles,
   };
 }

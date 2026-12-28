@@ -9,7 +9,6 @@ import {
   type WorkspaceRef,
   type ProjectRef,
 } from "@getpaseo/plugin/client";
-import type { WorkspaceIndicator } from "@getpaseo/plugin";
 import type { Section } from "../shared/layout";
 import {
   DropZone,
@@ -19,43 +18,7 @@ import {
   type DropIndicator,
   type DropTargetInfo,
 } from "./drag";
-
-const indicatorColor: Record<WorkspaceIndicator, string> = {
-  running: "accent",
-  waiting: "accent",
-  needs_input: "statusWarning",
-  attention: "statusWarning",
-  failed: "statusDanger",
-  done: "statusSuccess",
-};
-
-function Chevron({ collapsed, view }: { collapsed: boolean; view: PluginSidebarViewProps }) {
-  return (
-    <Icon
-      name={collapsed ? "ChevronRight" : "ChevronDown"}
-      size={12}
-      color={view.theme.colors.foregroundMuted}
-    />
-  );
-}
-
-export function Heading({ title, view }: { title: string; view: PluginSidebarViewProps }) {
-  const style = useMemo(
-    () => ({
-      color: view.theme.colors.foregroundMuted,
-      fontSize: 11,
-      paddingHorizontal: 12,
-      paddingTop: 10,
-      paddingBottom: 4,
-    }),
-    [view.theme],
-  );
-  return (
-    <Text accessibilityRole="header" style={style}>
-      {title}
-    </Text>
-  );
-}
+import { StatusDot } from "./status";
 
 /** A divider line with a caption: `──── ▾ icon Title 3 ────`. Draggable; optionally a drop zone. */
 export function DividerHeader({
@@ -82,7 +45,10 @@ export function DividerHeader({
   showCount?: boolean;
 }) {
   const theme = view.theme;
-  const dragging = dragPayload ? controller.drag?.active && samePayload(dragPayload, controller.drag.payload) : false;
+  const dragging =
+    dragPayload && controller.drag?.active
+      ? samePayload(dragPayload, controller.drag.payload)
+      : false;
   const indicator: DropIndicator = (() => {
     if (!zone || !controller.drag?.active) return "none";
     if (controller.activeDrop?.key !== zone.key) return "none";
@@ -108,26 +74,32 @@ export function DividerHeader({
     }),
     [theme],
   );
-  const counter = useMemo(
-    () => ({ color: theme.colors.foregroundMuted, fontSize: 11 }),
-    [theme],
-  );
+  const counter = useMemo(() => ({ color: theme.colors.foregroundMuted, fontSize: 11 }), [theme]);
   const content = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Toggle section ${title}`}
       onPress={onToggle}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        paddingVertical: 2,
-        borderRadius: 6,
-        backgroundColor: pressed ? theme.colors.surface1 : "transparent",
-      })}
+      style={(state: { pressed: boolean; hovered?: boolean }) => {
+        const hovered = state.hovered === true;
+        return ({
+          flexDirection: "row",
+          alignItems: "center",
+          paddingVertical: 2,
+          borderRadius: 6,
+          backgroundColor: state.pressed || hovered ? theme.colors.surface1 : "transparent",
+          cursor: "pointer" as const,
+          opacity: dragging ? 0.5 : 1,
+        });
+      }}
     >
       <View style={line} />
-      <View style={[caption, { opacity: dragging ? 0.5 : 1 }]}>
-        <Chevron collapsed={collapsed} view={view} />
+      <View style={caption}>
+        <Icon
+          name={collapsed ? "ChevronRight" : "ChevronDown"}
+          size={12}
+          color={theme.colors.foregroundMuted}
+        />
         {icon ? <Icon name={icon} size={13} color={theme.colors.foregroundMuted} /> : null}
         <Text numberOfLines={1} style={label}>
           {title}
@@ -137,8 +109,16 @@ export function DividerHeader({
       <View style={line} />
     </Pressable>
   );
-  const handleProps = dragPayload ? controller.handles(dragPayload, { disabled: view.layout.compact }) : undefined;
-  const body = handleProps ? <View {...handleProps}>{content}</View> : content;
+  const handleProps = dragPayload
+    ? controller.handles(dragPayload, { disabled: view.layout.compact })
+    : undefined;
+  const body = handleProps ? (
+    <View {...handleProps} style={{ cursor: "pointer" as const }}>
+      {content}
+    </View>
+  ) : (
+    content
+  );
   if (!zone) return <View style={{ paddingVertical: 2, paddingHorizontal: 8 }}>{body}</View>;
   return (
     <DropZone
@@ -152,6 +132,34 @@ export function DividerHeader({
     >
       {body}
     </DropZone>
+  );
+}
+
+/** Faint grip handle on the row's right edge; press it and move to start a drag. */
+function Grip({
+  controller,
+  payload,
+  disabled,
+  view,
+}: {
+  controller: DragController;
+  payload: DragPayload;
+  disabled: boolean;
+  view: PluginSidebarViewProps;
+}) {
+  const handleProps = controller.handles(payload, { disabled });
+  return (
+    <View
+      {...handleProps}
+      style={{
+        paddingHorizontal: 5,
+        paddingVertical: 7,
+        opacity: 0.35,
+        cursor: "pointer" as const,
+      }}
+    >
+      <Icon name="GripVertical" size={12} color={view.theme.colors.foregroundMuted} />
+    </View>
   );
 }
 
@@ -175,32 +183,19 @@ export function WorkspaceRow({
     () => ({ color: theme.colors.foreground, fontSize: 12, lineHeight: 16 }),
     [theme],
   );
-  const dot = useMemo(() => {
-    if (!workspace) return undefined;
-    const color = theme.colors[indicatorColor[workspace.indicator] as keyof typeof theme.colors];
-    return color ? (
-      <View
-        accessibilityLabel={workspace.indicatorLabel ?? undefined}
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: color,
-          marginRight: 7,
-        }}
-      />
-    ) : null;
-  }, [workspace, theme]);
   const handleProps = controller.handles(
     { kind: "workspace", ref: reference, label },
     { disabled: view.layout.compact },
   );
+  const dragging =
+    controller.drag?.active &&
+    samePayload({ kind: "workspace", ref: reference, label }, controller.drag.payload);
   const row = useMemo(
     () => ({
       minHeight: 28,
       paddingVertical: 4,
-      paddingLeft: 14,
-      paddingRight: 12,
+      paddingLeft: 12,
+      paddingRight: 2,
       flexDirection: "row" as const,
       alignItems: "center" as const,
       borderRadius: 6,
@@ -208,29 +203,36 @@ export function WorkspaceRow({
     [],
   );
   if (!workspace) return null;
+  const active = view.active.workspace?.key === reference.key;
   return (
-    <View
-      {...handleProps}
-      style={[
-        row,
-        {
-          backgroundColor:
-            view.active.workspace?.key === reference.key ? theme.colors.surface2 : undefined,
-          opacity: controller.drag?.active && samePayload({ kind: "workspace", ref: reference, label }, controller.drag.payload) ? 0.45 : 1,
-        },
-      ]}
-    >
-      {dot}
+    <View {...handleProps} style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${label}`}
         onPress={open}
-        style={{ flex: 1 }}
+        style={(state: { pressed: boolean; hovered?: boolean }) => [
+          row,
+          {
+            backgroundColor: active
+              ? theme.colors.surface2
+              : state.pressed || state.hovered === true
+                ? theme.colors.surface1
+                : "transparent",
+            cursor: "pointer" as const,
+          },
+        ]}
       >
+        {workspace.indicator ? <StatusDot indicator={workspace.indicator} theme={theme} /> : null}
         <Text numberOfLines={1} style={style}>
           {label}
         </Text>
       </Pressable>
+      <Grip
+        controller={controller}
+        payload={{ kind: "workspace", ref: reference, label }}
+        disabled={view.layout.compact}
+        view={view}
+      />
     </View>
   );
 }
@@ -258,20 +260,59 @@ export function ProjectHeading({
   if (!project) return null;
   return (
     <View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 12, paddingTop: 6 }}>
+      <Pressable
+        accessibilityRole="header"
+        accessibilityLabel={`Project ${project.displayName}`}
+        onPress={open}
+        style={(state: { pressed: boolean; hovered?: boolean }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          paddingLeft: 12,
+          paddingRight: 8,
+          paddingTop: 6,
+          paddingBottom: 2,
+          borderRadius: 6,
+          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+          cursor: "pointer" as const,
+        })}
+      >
         <ProjectIcon project={reference} displayName={project.displayName} size={12} />
-        <Text accessibilityRole="header" style={labelStyle}>
+        <Text numberOfLines={1} style={labelStyle}>
           {project.displayName}
         </Text>
-      </View>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`New workspace in ${project.displayName}`}
         onPress={open}
+        style={(state: { pressed: boolean; hovered?: boolean }) => ({
+          borderRadius: 6,
+          backgroundColor: state.hovered === true ? view.theme.colors.surface1 : "transparent",
+          cursor: "pointer" as const,
+        })}
       >
         <Heading title="+ New workspace" view={view} />
       </Pressable>
     </View>
+  );
+}
+
+export function Heading({ title, view }: { title: string; view: PluginSidebarViewProps }) {
+  const style = useMemo(
+    () => ({
+      color: view.theme.colors.foregroundMuted,
+      fontSize: 11,
+      paddingHorizontal: 12,
+      paddingTop: 4,
+      paddingBottom: 4,
+    }),
+    [view.theme],
+  );
+  return (
+    <Text accessibilityRole="header" style={style}>
+      {title}
+    </Text>
   );
 }
 
