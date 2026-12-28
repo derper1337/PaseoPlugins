@@ -38,63 +38,61 @@ export function ContextMenu({
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const left = Math.max(6, Math.min(x, viewportWidth - (size?.w ?? 160) - 6));
   const top = size && y + size.h > viewportHeight ? Math.max(6, y - size.h) : y;
+  // No full-area backdrop: a backdrop intercepts wheel events in React Native Web and blocks
+  // scrolling the sidebar while the menu is open. The menu is dismissed by the view on any
+  // outside press (rows already see presses) and on Escape.
   return (
-    // Backdrop: a plain press target. It must not claim the responder, otherwise the sidebar
-    // cannot be scrolled (or interacted with) while the menu is open.
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Close menu"
-      onPress={onClose}
-      style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 }}
+    <View
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setSize({ w: width, h: height });
+      }}
+      style={{
+        position: "absolute",
+        left,
+        top,
+        minWidth: 170,
+        paddingVertical: 4,
+        borderRadius: 8,
+        backgroundColor: theme.colors.surface1,
+        borderColor: theme.colors.border,
+        borderWidth: 1,
+        opacity: 0.98,
+        zIndex: 50,
+        elevation: 50,
+      }}
+      onStartShouldSetResponder={() => true}
+      onResponderRelease={(event) => event.stopPropagation()}
     >
-      <View
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setSize({ w: width, h: height });
-        }}
-        style={{
-          position: "absolute",
-          left,
-          top,
-          minWidth: 170,
-          paddingVertical: 4,
-          borderRadius: 8,
-          backgroundColor: theme.colors.surface1,
-          borderColor: theme.colors.border,
-          borderWidth: 1,
-          opacity: 0.98,
-        }}
-      >
-        {entries.map((entry) => (
-          <Pressable
-            key={entry.id}
-            accessibilityRole="menuitem"
-            disabled={entry.disabled}
-            onPress={() => {
-              onClose();
-              entry.onSelect();
+      {entries.map((entry) => (
+        <Pressable
+          key={entry.id}
+          accessibilityRole="menuitem"
+          disabled={entry.disabled}
+          onPress={() => {
+            onClose();
+            entry.onSelect();
+          }}
+          style={(state: { pressed: boolean; hovered?: boolean }) => ({
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            backgroundColor: state.pressed || state.hovered === true ? theme.colors.surface2 : "transparent",
+            cursor: "pointer" as const,
+            opacity: entry.disabled ? 0.45 : 1,
+          })}
+        >
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 12,
+              color: entry.danger ? theme.colors.statusDanger : theme.colors.foreground,
             }}
-            style={(state: { pressed: boolean; hovered?: boolean }) => ({
-              paddingHorizontal: 12,
-              paddingVertical: 7,
-              backgroundColor: state.pressed || state.hovered === true ? theme.colors.surface2 : "transparent",
-              cursor: "pointer" as const,
-              opacity: entry.disabled ? 0.45 : 1,
-            })}
           >
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 12,
-                color: entry.danger ? theme.colors.statusDanger : theme.colors.foreground,
-              }}
-            >
-              {entry.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    </Pressable>
+            {entry.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

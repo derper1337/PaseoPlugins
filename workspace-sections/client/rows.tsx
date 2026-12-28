@@ -143,6 +143,7 @@ export function WorkspaceRow({
   view,
   controller,
   openMenu,
+  closeMenu,
   renamingId = null,
   onRenameEnd,
 }: {
@@ -150,6 +151,7 @@ export function WorkspaceRow({
   view: PluginSidebarViewProps;
   controller: DragController;
   openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  closeMenu?: () => void;
   renamingId?: string | null;
   onRenameEnd?: () => void;
 }) {
@@ -196,13 +198,17 @@ export function WorkspaceRow({
       nativeEvent: { button?: number; clientX?: number; clientY?: number; preventDefault?: () => void };
     }) => {
       const button = event.nativeEvent.button;
+      if (button === 0) {
+        closeMenu?.();
+        return;
+      }
       if (button !== 1 && button !== 2) return;
       event.preventDefault?.();
       event.nativeEvent.preventDefault?.();
       if (button === 1) archive();
       else openMenu(reference, { x: event.nativeEvent.clientX ?? 0, y: event.nativeEvent.clientY ?? 0 });
     },
-    [archive, openMenu, reference],
+    [archive, closeMenu, openMenu, reference],
   );
   // The browser fires `contextmenu` after pointerdown; cancelling that event is what suppresses
   // its own Copy/Paste menu.
@@ -422,6 +428,7 @@ export function Rows({
   controller,
   ordered = false,
   openMenu,
+  closeMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -431,6 +438,7 @@ export function Rows({
   /** When true each row is also an ordering drop zone (drop on the upper/lower half inserts before/after). */
   ordered?: boolean;
   openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  closeMenu?: () => void;
   renamingId?: string | null;
   onRenameEnd?: () => void;
 }) {
@@ -446,6 +454,7 @@ export function Rows({
           enabled={ordered}
           view={view}
           openMenu={openMenu}
+          closeMenu={closeMenu}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -461,6 +470,7 @@ function RowDropZone({
   enabled,
   view,
   openMenu,
+  closeMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -470,6 +480,7 @@ function RowDropZone({
   enabled: boolean;
   view: PluginSidebarViewProps;
   openMenu: (reference: WorkspaceRef, at: { x: number; y: number }) => void;
+  closeMenu?: () => void;
   renamingId?: string | null;
   onRenameEnd?: () => void;
 }) {
@@ -486,7 +497,15 @@ function RowDropZone({
   })();
   if (!enabled)
     return (
-      <WorkspaceRow reference={reference} view={view} controller={controller} openMenu={openMenu} renamingId={renamingId} onRenameEnd={onRenameEnd} />
+      <WorkspaceRow
+        reference={reference}
+        view={view}
+        controller={controller}
+        openMenu={openMenu}
+        closeMenu={closeMenu}
+        renamingId={renamingId}
+        onRenameEnd={onRenameEnd}
+      />
     );
   return (
     <DropZone
@@ -505,6 +524,7 @@ function RowDropZone({
         view={view}
         controller={controller}
         openMenu={openMenu}
+        closeMenu={closeMenu}
         renamingId={renamingId}
         onRenameEnd={onRenameEnd}
       />

@@ -16,6 +16,7 @@ import {
 import { SECTION_METADATA_KEY, type Section, layout } from "../shared/layout";
 import { DividerHeader, Heading, NewWorkspaceRow, ProjectGroupHeading, Rows } from "./rows";
 import { ContextMenu } from "./menu";
+import { onEscapeKey } from "./web";
 import {
   DropZone,
   useDragController,
@@ -88,6 +89,7 @@ function ProjectGroup({
   sectionInfo,
   zonePrefix,
   openMenu,
+  closeMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -98,6 +100,7 @@ function ProjectGroup({
   sectionInfo: DropTargetInfo;
   zonePrefix: string;
   openMenu: OpenMenu;
+  closeMenu: () => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -118,6 +121,7 @@ function ProjectGroup({
         controller={controller}
         ordered
         openMenu={openMenu}
+        closeMenu={closeMenu}
         renamingId={renamingId}
         onRenameEnd={onRenameEnd}
       />
@@ -167,6 +171,7 @@ function SectionBlock({
   controller,
   order,
   openMenu,
+  closeMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -178,6 +183,7 @@ function SectionBlock({
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
   openMenu: OpenMenu;
+  closeMenu: () => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -241,6 +247,7 @@ function SectionBlock({
             sectionInfo={info}
             zonePrefix={`section:${section.id}`}
             openMenu={openMenu}
+            closeMenu={closeMenu}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -260,6 +267,7 @@ function UnsectionedBlock({
   controller,
   order,
   openMenu,
+  closeMenu,
   renamingId,
   onRenameEnd,
 }: {
@@ -268,6 +276,7 @@ function UnsectionedBlock({
   controller: ReturnType<typeof useDragController>;
   order: readonly string[];
   openMenu: OpenMenu;
+  closeMenu: () => void;
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -295,6 +304,7 @@ function UnsectionedBlock({
           sectionInfo={info}
           zonePrefix="unsectioned"
           openMenu={openMenu}
+          closeMenu={closeMenu}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -314,6 +324,12 @@ export function SectionsView(view: PluginSidebarViewProps) {
     setMenu({ workspace: reference, x: at.x, y: at.y });
   }, []);
   const onRenameEnd = useCallback(() => setRenamingId(null), []);
+  const closeMenu = useCallback(() => setMenu((current) => (current ? null : current)), []);
+  useEffect(() => {
+    if (!menu) return;
+    const listener = onEscapeKey(closeMenu);
+    return () => listener.remove();
+  }, [menu, closeMenu]);
 
   const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
 
@@ -455,6 +471,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
           controller={controller}
           order={settings.values.order ?? []}
           openMenu={openMenu}
+          closeMenu={closeMenu}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -478,6 +495,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
                 view={view}
                 controller={controller}
                 openMenu={openMenu}
+                closeMenu={closeMenu}
                 renamingId={renamingId}
                 onRenameEnd={onRenameEnd}
               />
@@ -496,6 +514,7 @@ export function SectionsView(view: PluginSidebarViewProps) {
             controller={controller}
             order={settings.values.order ?? []}
             openMenu={openMenu}
+            closeMenu={closeMenu}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />

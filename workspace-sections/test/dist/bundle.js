@@ -3075,13 +3075,13 @@
           node2 = value;
           return node2 !== lastValue ? (tracker.setValue(node2), true) : false;
         }
-        function getActiveElement(doc) {
-          doc = doc || ("undefined" !== typeof document ? document : void 0);
-          if ("undefined" === typeof doc) return null;
+        function getActiveElement(doc2) {
+          doc2 = doc2 || ("undefined" !== typeof document ? document : void 0);
+          if ("undefined" === typeof doc2) return null;
           try {
-            return doc.activeElement || doc.body;
+            return doc2.activeElement || doc2.body;
           } catch (e) {
-            return doc.body;
+            return doc2.body;
           }
         }
         function escapeSelectorAttributeValueInsideDoubleQuotes(value) {
@@ -4409,19 +4409,19 @@
           return nodeName && ("input" === nodeName && ("text" === elem.type || "search" === elem.type || "tel" === elem.type || "url" === elem.type || "password" === elem.type) || "textarea" === nodeName || "true" === elem.contentEditable);
         }
         function constructSelectEvent(dispatchQueue, nativeEvent, nativeEventTarget) {
-          var doc = nativeEventTarget.window === nativeEventTarget ? nativeEventTarget.document : 9 === nativeEventTarget.nodeType ? nativeEventTarget : nativeEventTarget.ownerDocument;
-          mouseDown || null == activeElement || activeElement !== getActiveElement(doc) || (doc = activeElement, "selectionStart" in doc && hasSelectionCapabilities(doc) ? doc = { start: doc.selectionStart, end: doc.selectionEnd } : (doc = (doc.ownerDocument && doc.ownerDocument.defaultView || window).getSelection(), doc = {
-            anchorNode: doc.anchorNode,
-            anchorOffset: doc.anchorOffset,
-            focusNode: doc.focusNode,
-            focusOffset: doc.focusOffset
-          }), lastSelection && shallowEqual(lastSelection, doc) || (lastSelection = doc, doc = accumulateTwoPhaseListeners(activeElementInst, "onSelect"), 0 < doc.length && (nativeEvent = new SyntheticEvent(
+          var doc2 = nativeEventTarget.window === nativeEventTarget ? nativeEventTarget.document : 9 === nativeEventTarget.nodeType ? nativeEventTarget : nativeEventTarget.ownerDocument;
+          mouseDown || null == activeElement || activeElement !== getActiveElement(doc2) || (doc2 = activeElement, "selectionStart" in doc2 && hasSelectionCapabilities(doc2) ? doc2 = { start: doc2.selectionStart, end: doc2.selectionEnd } : (doc2 = (doc2.ownerDocument && doc2.ownerDocument.defaultView || window).getSelection(), doc2 = {
+            anchorNode: doc2.anchorNode,
+            anchorOffset: doc2.anchorOffset,
+            focusNode: doc2.focusNode,
+            focusOffset: doc2.focusOffset
+          }), lastSelection && shallowEqual(lastSelection, doc2) || (lastSelection = doc2, doc2 = accumulateTwoPhaseListeners(activeElementInst, "onSelect"), 0 < doc2.length && (nativeEvent = new SyntheticEvent(
             "onSelect",
             "select",
             null,
             nativeEvent,
             nativeEventTarget
-          ), dispatchQueue.push({ event: nativeEvent, listeners: doc }), nativeEvent.target = activeElement)));
+          ), dispatchQueue.push({ event: nativeEvent, listeners: doc2 }), nativeEvent.target = activeElement)));
         }
         function makePrefixMap(styleProp, eventName) {
           var prefixes = {};
@@ -12621,7 +12621,7 @@
                         priorFocusedElem.value.length
                       );
                     else {
-                      var doc = priorFocusedElem.ownerDocument || document, win = doc && doc.defaultView || window;
+                      var doc2 = priorFocusedElem.ownerDocument || document, win = doc2 && doc2.defaultView || window;
                       if (win.getSelection) {
                         var selection = win.getSelection(), length = priorFocusedElem.textContent.length, start$jscomp$0 = Math.min(
                           priorSelectionRange.start,
@@ -12636,7 +12636,7 @@
                           end$jscomp$0
                         );
                         if (startMarker && endMarker && (1 !== selection.rangeCount || selection.anchorNode !== startMarker.node || selection.anchorOffset !== startMarker.offset || selection.focusNode !== endMarker.node || selection.focusOffset !== endMarker.offset)) {
-                          var range = doc.createRange();
+                          var range = doc2.createRange();
                           range.setStart(startMarker.node, startMarker.offset);
                           selection.removeAllRanges();
                           start$jscomp$0 > end$jscomp$0 ? (selection.addRange(range), selection.extend(endMarker.node, endMarker.offset)) : (range.setEnd(endMarker.node, endMarker.offset), selection.addRange(range));
@@ -12644,16 +12644,16 @@
                       }
                     }
                   }
-                  doc = [];
+                  doc2 = [];
                   for (selection = priorFocusedElem; selection = selection.parentNode; )
-                    1 === selection.nodeType && doc.push({
+                    1 === selection.nodeType && doc2.push({
                       element: selection,
                       left: selection.scrollLeft,
                       top: selection.scrollTop
                     });
                   "function" === typeof priorFocusedElem.focus && priorFocusedElem.focus();
-                  for (priorFocusedElem = 0; priorFocusedElem < doc.length; priorFocusedElem++) {
-                    var info = doc[priorFocusedElem];
+                  for (priorFocusedElem = 0; priorFocusedElem < doc2.length; priorFocusedElem++) {
+                    var info = doc2[priorFocusedElem];
                     info.element.scrollLeft = info.left;
                     info.element.scrollTop = info.top;
                   }
@@ -39689,7 +39689,7 @@ ${content.join("\n")}
     const generateFastpass = (shape) => {
       const normalized = _normalized.value;
       const syms = normalized.symbolKeys;
-      const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo3, syms });
+      const doc2 = new Doc(["payload", "ctx"], { shape, inst, memo: memo3, syms });
       const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
       const prefixStr = (id2, k) => `
           let ${id2}_ab = false;
@@ -39703,13 +39703,13 @@ ${content.join("\n")}
             payload.value = newResult;
             return payload;
           }`;
-      doc.write(`const input = payload.value;`);
+      doc2.write(`const input = payload.value;`);
       const ids = /* @__PURE__ */ Object.create(null);
       let counter = 0;
       for (const key of normalized.allKeys) {
         ids[key] = `key_${counter++}`;
       }
-      doc.write(memo3 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
+      doc2.write(memo3 ? `const newResult = memo.alloc(inst, payload, {}, ctx);` : `const newResult = {};`);
       for (const key of normalized.allKeys) {
         if (key === "__proto__")
           continue;
@@ -39720,10 +39720,10 @@ ${content.join("\n")}
         const optin = schema?._zod?.optin;
         const isOptionalIn = optin !== void 0;
         const isOptionalOut = schema?._zod?.optout === "optional";
-        doc.write(`const ${id2} = ${parseStr(k)};`);
+        doc2.write(`const ${id2} = ${parseStr(k)};`);
         if (isOptionalIn && isOptionalOut) {
           const assign = optin === "optional" ? `${id2}_present` : `${id2}.value !== undefined || ${id2}_present`;
-          doc.write(`
+          doc2.write(`
         const ${id2}_present = ${isPresent};
         if (!${id2}.issues.length || ${id2}_present) {
           if (${id2}.issues.length) {${prefixStr(id2, k)}
@@ -39736,7 +39736,7 @@ ${content.join("\n")}
 
       `);
         } else if (!isOptionalIn) {
-          doc.write(`
+          doc2.write(`
         const ${id2}_present = ${isPresent};
         if (${id2}.issues.length) {${prefixStr(id2, k)}
         }
@@ -39759,14 +39759,14 @@ ${content.join("\n")}
 
       `);
         } else {
-          doc.write(`
+          doc2.write(`
         if (${id2}.issues.length) {${prefixStr(id2, k)}
         }
       `);
           if (optin === "defaulted") {
-            doc.write(`newResult[${k}] = ${id2}.value;`);
+            doc2.write(`newResult[${k}] = ${id2}.value;`);
           } else {
-            doc.write(`
+            doc2.write(`
         if (${id2}.value !== undefined || ${isPresent}) {
           newResult[${k}] = ${id2}.value;
         }
@@ -39774,9 +39774,9 @@ ${content.join("\n")}
           }
         }
       }
-      doc.write(`payload.value = newResult;`);
-      doc.write(`return payload;`);
-      return doc.compile();
+      doc2.write(`payload.value = newResult;`);
+      doc2.write(`return payload;`);
+      return doc2.compile();
     };
     let fastpass;
     const isObject2 = isObject;
@@ -49120,12 +49120,12 @@ ${content.join("\n")}
       varCounter: 0,
       definite: true
     };
-    const doc = new Doc(["input"]);
-    const outputAccessor = generateCheck(doc, ctx, schema, "input", !options?.assertOnly);
-    doc.write(outputAccessor === null ? `return true;` : `return ${outputAccessor};`);
+    const doc2 = new Doc(["input"]);
+    const outputAccessor = generateCheck(doc2, ctx, schema, "input", !options?.assertOnly);
+    doc2.write(outputAccessor === null ? `return true;` : `return ${outputAccessor};`);
     const constantNames = ["INVALID", ...ctx.constants.keys()];
     const constantValues = [INVALID, ...ctx.constants.values()];
-    const code = doc.content.join("\n");
+    const code = doc2.content.join("\n");
     const fullCode = options?.debug ? constantNames.length > 0 ? `// Constants: ${constantNames.join(", ")}
 ${code}` : code : "";
     const F = Function;
@@ -49168,17 +49168,17 @@ ${code}
     const r = result;
     return r.issues.length === 0 ? r.value : INVALID;
   }
-  function compileChild(doc, ctx, schema, accessor, needsValue = true) {
-    const contentLen = doc.content.length;
+  function compileChild(doc2, ctx, schema, accessor, needsValue = true) {
+    const contentLen = doc2.content.length;
     const constantCount = ctx.constants.size;
     const constantCounter = ctx.constantCounter;
     const varCounter = ctx.varCounter;
     try {
-      return generateCheck(doc, ctx, schema, accessor, needsValue);
+      return generateCheck(doc2, ctx, schema, accessor, needsValue);
     } catch (err) {
       if (!(err instanceof ZodCompileUnsupportedError) || !err.islandable)
         throw err;
-      doc.content.length = contentLen;
+      doc2.content.length = contentLen;
       if (ctx.constants.size > constantCount) {
         const trailing = Array.from(ctx.constants.keys()).slice(constantCount);
         for (const k of trailing)
@@ -49186,16 +49186,16 @@ ${code}
       }
       ctx.constantCounter = constantCounter;
       ctx.varCounter = varCounter;
-      return emitRuntimeIsland(doc, ctx, schema, accessor);
+      return emitRuntimeIsland(doc2, ctx, schema, accessor);
     }
   }
-  function emitRuntimeIsland(doc, ctx, schema, accessor) {
+  function emitRuntimeIsland(doc2, ctx, schema, accessor) {
     ctx.definite = false;
     const schemaConst = addConstant(ctx, schema);
     const runConst = addConstant(ctx, runtimeRun);
     const outVar = newVar(ctx);
-    doc.write(`const ${outVar} = ${runConst}(${schemaConst}, ${accessor});`);
-    doc.write(`if (${outVar} === INVALID) return INVALID;`);
+    doc2.write(`const ${outVar} = ${runConst}(${schemaConst}, ${accessor});`);
+    doc2.write(`if (${outVar} === INVALID) return INVALID;`);
     return outVar;
   }
   var WHEN_DEFAULTED_CHECKS = /* @__PURE__ */ new Set([
@@ -49206,7 +49206,7 @@ ${code}
     "min_length",
     "length_equals"
   ]);
-  function generateChecks(doc, ctx, schema, accessor) {
+  function generateChecks(doc2, ctx, schema, accessor) {
     const schemaChecks = schema._zod.def.checks;
     if (!schemaChecks || schemaChecks.length === 0)
       return accessor;
@@ -49218,65 +49218,65 @@ ${code}
       }
       switch (def.check) {
         case "greater_than":
-          generateGreaterThanCheck(doc, ctx, def, currentAccessor);
+          generateGreaterThanCheck(doc2, ctx, def, currentAccessor);
           break;
         case "less_than":
-          generateLessThanCheck(doc, ctx, def, currentAccessor);
+          generateLessThanCheck(doc2, ctx, def, currentAccessor);
           break;
         case "multiple_of":
-          generateMultipleOfCheck(doc, ctx, def, currentAccessor);
+          generateMultipleOfCheck(doc2, ctx, def, currentAccessor);
           break;
         case "number_format":
-          generateNumberFormatCheck(doc, def, currentAccessor);
+          generateNumberFormatCheck(doc2, def, currentAccessor);
           break;
         case "min_length": {
           const min = numericOperand(def.minimum, "min_length");
-          const len = codePointLengthVar(doc, ctx, currentAccessor, `${currentAccessor}.length >= ${min} && ${currentAccessor}.length < ${def.minimum * 2}`);
-          doc.write(`if (${len} < ${min}) return INVALID;`);
+          const len = codePointLengthVar(doc2, ctx, currentAccessor, `${currentAccessor}.length >= ${min} && ${currentAccessor}.length < ${def.minimum * 2}`);
+          doc2.write(`if (${len} < ${min}) return INVALID;`);
           break;
         }
         case "max_length": {
           const max = numericOperand(def.maximum, "max_length");
-          const len = codePointLengthVar(doc, ctx, currentAccessor, `${currentAccessor}.length > ${max}`);
-          doc.write(`if (${len} > ${max}) return INVALID;`);
+          const len = codePointLengthVar(doc2, ctx, currentAccessor, `${currentAccessor}.length > ${max}`);
+          doc2.write(`if (${len} > ${max}) return INVALID;`);
           break;
         }
         case "length_equals": {
           const exact = numericOperand(def.length, "length_equals");
-          const len = codePointLengthVar(doc, ctx, currentAccessor, `${currentAccessor}.length >= ${exact} && ${currentAccessor}.length <= ${def.length * 2}`);
-          doc.write(`if (${len} !== ${exact}) return INVALID;`);
+          const len = codePointLengthVar(doc2, ctx, currentAccessor, `${currentAccessor}.length >= ${exact} && ${currentAccessor}.length <= ${def.length * 2}`);
+          doc2.write(`if (${len} !== ${exact}) return INVALID;`);
           break;
         }
         case "min_size":
-          doc.write(`if (${currentAccessor}.size < ${numericOperand(def.minimum, "min_size")}) return INVALID;`);
+          doc2.write(`if (${currentAccessor}.size < ${numericOperand(def.minimum, "min_size")}) return INVALID;`);
           break;
         case "max_size":
-          doc.write(`if (${currentAccessor}.size > ${numericOperand(def.maximum, "max_size")}) return INVALID;`);
+          doc2.write(`if (${currentAccessor}.size > ${numericOperand(def.maximum, "max_size")}) return INVALID;`);
           break;
         case "size_equals":
-          doc.write(`if (${currentAccessor}.size !== ${numericOperand(def.size, "size_equals")}) return INVALID;`);
+          doc2.write(`if (${currentAccessor}.size !== ${numericOperand(def.size, "size_equals")}) return INVALID;`);
           break;
         case "string_format":
-          currentAccessor = generateStringFormatCheck(doc, ctx, def, currentAccessor);
+          currentAccessor = generateStringFormatCheck(doc2, ctx, def, currentAccessor);
           break;
         case "custom":
-          currentAccessor = generateCustomRefineCheck(doc, ctx, check2, currentAccessor);
+          currentAccessor = generateCustomRefineCheck(doc2, ctx, check2, currentAccessor);
           break;
         case "bigint_format":
-          generateBigIntFormatCheck(doc, def, currentAccessor);
+          generateBigIntFormatCheck(doc2, def, currentAccessor);
           break;
         case "mime_type":
-          generateMimeTypeCheck(doc, ctx, def, currentAccessor);
+          generateMimeTypeCheck(doc2, ctx, def, currentAccessor);
           break;
         case "property":
-          generatePropertyCheck(doc, ctx, def, currentAccessor);
+          generatePropertyCheck(doc2, ctx, def, currentAccessor);
           break;
         case "properties":
-          generatePropertiesChecks(doc, ctx, def, currentAccessor);
+          generatePropertiesChecks(doc2, ctx, def, currentAccessor);
           break;
         case "overwrite": {
           const newAccessor = newVar(ctx);
-          generateOverwriteCheck(doc, ctx, check2, currentAccessor, newAccessor);
+          generateOverwriteCheck(doc2, ctx, check2, currentAccessor, newAccessor);
           currentAccessor = newAccessor;
           break;
         }
@@ -49288,10 +49288,10 @@ ${code}
     }
     return currentAccessor;
   }
-  function codePointLengthVar(doc, ctx, accessor, inDoubt) {
+  function codePointLengthVar(doc2, ctx, accessor, inDoubt) {
     const cpLen = addConstant(ctx, codePointLength);
     const v = newVar(ctx);
-    doc.write(`const ${v} = typeof ${accessor} === "string" && ${inDoubt} ? ${cpLen}(${accessor}) : ${accessor}.length;`);
+    doc2.write(`const ${v} = typeof ${accessor} === "string" && ${inDoubt} ? ${cpLen}(${accessor}) : ${accessor}.length;`);
     return v;
   }
   function numericOperand(value, label) {
@@ -49316,41 +49316,41 @@ ${code}
     }
     throw new ZodCompileUnsupportedError(`comparison check bound of type ${typeof value}`);
   }
-  function generateGreaterThanCheck(doc, ctx, def, accessor) {
+  function generateGreaterThanCheck(doc2, ctx, def, accessor) {
     const op = def.inclusive ? "<" : "<=";
-    doc.write(`if (${accessor} ${op} ${comparisonOperand(ctx, def.value)}) return INVALID;`);
+    doc2.write(`if (${accessor} ${op} ${comparisonOperand(ctx, def.value)}) return INVALID;`);
   }
-  function generateLessThanCheck(doc, ctx, def, accessor) {
+  function generateLessThanCheck(doc2, ctx, def, accessor) {
     const op = def.inclusive ? ">" : ">=";
-    doc.write(`if (${accessor} ${op} ${comparisonOperand(ctx, def.value)}) return INVALID;`);
+    doc2.write(`if (${accessor} ${op} ${comparisonOperand(ctx, def.value)}) return INVALID;`);
   }
-  function generateMultipleOfCheck(doc, ctx, def, accessor) {
+  function generateMultipleOfCheck(doc2, ctx, def, accessor) {
     if (typeof def.value === "bigint") {
       if (def.value === BigInt(0))
         throw new ZodCompileUnsupportedError("multiple_of check with a zero divisor");
-      doc.write(`if (${accessor} % ${def.value}n !== 0n) return INVALID;`);
+      doc2.write(`if (${accessor} % ${def.value}n !== 0n) return INVALID;`);
     } else {
       const remainder = addConstant(ctx, floatSafeRemainder);
-      doc.write(`if (${remainder}(${accessor}, ${numericOperand(def.value, "multiple_of")}) !== 0) return INVALID;`);
+      doc2.write(`if (${remainder}(${accessor}, ${numericOperand(def.value, "multiple_of")}) !== 0) return INVALID;`);
     }
   }
-  function generateNumberFormatCheck(doc, def, accessor) {
+  function generateNumberFormatCheck(doc2, def, accessor) {
     const format = def.format;
     switch (format) {
       case "safeint":
-        doc.write(`if (!Number.isSafeInteger(${accessor})) return INVALID;`);
+        doc2.write(`if (!Number.isSafeInteger(${accessor})) return INVALID;`);
         break;
       case "int32":
-        doc.write(`if (!Number.isInteger(${accessor}) || ${accessor} < -2147483648 || ${accessor} > 2147483647) return INVALID;`);
+        doc2.write(`if (!Number.isInteger(${accessor}) || ${accessor} < -2147483648 || ${accessor} > 2147483647) return INVALID;`);
         break;
       case "uint32":
-        doc.write(`if (!Number.isInteger(${accessor}) || ${accessor} < 0 || ${accessor} > 4294967295) return INVALID;`);
+        doc2.write(`if (!Number.isInteger(${accessor}) || ${accessor} < 0 || ${accessor} > 4294967295) return INVALID;`);
         break;
       case "float32":
-        doc.write(`if (!Number.isFinite(${accessor}) || ${accessor} < -3.4028234663852886e38 || ${accessor} > 3.4028234663852886e38) return INVALID;`);
+        doc2.write(`if (!Number.isFinite(${accessor}) || ${accessor} < -3.4028234663852886e38 || ${accessor} > 3.4028234663852886e38) return INVALID;`);
         break;
       case "float64":
-        doc.write(`if (!Number.isFinite(${accessor})) return INVALID;`);
+        doc2.write(`if (!Number.isFinite(${accessor})) return INVALID;`);
         break;
       default: {
         void format;
@@ -49358,16 +49358,16 @@ ${code}
       }
     }
   }
-  function generateBigIntFormatCheck(doc, def, accessor) {
+  function generateBigIntFormatCheck(doc2, def, accessor) {
     const format = def.format;
     if (!format)
       return;
     switch (format) {
       case "int64":
-        doc.write(`if (${accessor} < -9223372036854775808n || ${accessor} > 9223372036854775807n) return INVALID;`);
+        doc2.write(`if (${accessor} < -9223372036854775808n || ${accessor} > 9223372036854775807n) return INVALID;`);
         break;
       case "uint64":
-        doc.write(`if (${accessor} < 0n || ${accessor} > 18446744073709551615n) return INVALID;`);
+        doc2.write(`if (${accessor} < 0n || ${accessor} > 18446744073709551615n) return INVALID;`);
         break;
       default: {
         void format;
@@ -49375,31 +49375,31 @@ ${code}
       }
     }
   }
-  function generateMimeTypeCheck(doc, ctx, def, accessor) {
+  function generateMimeTypeCheck(doc2, ctx, def, accessor) {
     const mimeTypes = def.mime;
     if (mimeTypes && mimeTypes.length > 0) {
       const mimeSet = addConstant(ctx, new Set(mimeTypes));
-      doc.write(`if (!${mimeSet}.has(${accessor}.type)) return INVALID;`);
+      doc2.write(`if (!${mimeSet}.has(${accessor}.type)) return INVALID;`);
     }
   }
-  function generatePropertiesChecks(doc, ctx, def, accessor) {
+  function generatePropertiesChecks(doc2, ctx, def, accessor) {
     if (def.when) {
       throw new ZodCompileUnsupportedError(`check with a custom "when" condition`);
     }
-    doc.write(`if (${accessor} == null) return INVALID;`);
+    doc2.write(`if (${accessor} == null) return INVALID;`);
     const shape = def.shape;
     for (const key of Reflect.ownKeys(shape)) {
       const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
       const inputVar = newVar(ctx);
-      doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
-      compileChild(doc, ctx, shape[key], inputVar, false);
+      doc2.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
+      compileChild(doc2, ctx, shape[key], inputVar, false);
     }
   }
-  function generatePropertyCheck(doc, ctx, def, accessor) {
+  function generatePropertyCheck(doc2, ctx, def, accessor) {
     const propAccessor = `${accessor}[${JSON.stringify(def.property)}]`;
-    generateCheck(doc, ctx, def.schema, propAccessor);
+    generateCheck(doc2, ctx, def.schema, propAccessor);
   }
-  function generateOverwriteCheck(doc, ctx, check2, currentAccessor, newAccessor) {
+  function generateOverwriteCheck(doc2, ctx, check2, currentAccessor, newAccessor) {
     const tx = check2._zod.def.tx;
     if (!tx) {
       throw new ZodCompileUnsupportedError("overwrite check without a transform function");
@@ -49408,7 +49408,7 @@ ${code}
       throw new ZodCompileAsyncError("z.compile: async overwrite transforms are not supported");
     }
     const txConst = addConstant(ctx, tx);
-    doc.write(`const ${newAccessor} = ${txConst}(${currentAccessor});`);
+    doc2.write(`const ${newAccessor} = ${txConst}(${currentAccessor});`);
   }
   function throwAsync() {
     throw new $ZodAsyncError();
@@ -49416,7 +49416,7 @@ ${code}
   function pushIssue(issue2) {
     this.issues.push(issue2);
   }
-  function generateCustomRefineCheck(doc, ctx, check2, accessor) {
+  function generateCustomRefineCheck(doc2, ctx, check2, accessor) {
     const def = check2._zod.def;
     if (def.fn) {
       if (isAsyncFunction(def.fn)) {
@@ -49425,9 +49425,9 @@ ${code}
       const fnConst = addUserConstant(ctx, def.fn);
       const throwAsyncConst = addConstant(ctx, throwAsync);
       const resVar = newVar(ctx);
-      doc.write(`const ${resVar} = ${fnConst}(${accessor});`);
-      doc.write(`if (${resVar} instanceof Promise) ${throwAsyncConst}();`);
-      doc.write(`if (!${resVar}) return INVALID;`);
+      doc2.write(`const ${resVar} = ${fnConst}(${accessor});`);
+      doc2.write(`if (${resVar} instanceof Promise) ${throwAsyncConst}();`);
+      doc2.write(`if (!${resVar}) return INVALID;`);
       return accessor;
     }
     if (check2._zod.check) {
@@ -49444,8 +49444,8 @@ ${code}
       };
       const helperConst = addUserConstant(ctx, helperFn);
       const outVar = newVar(ctx);
-      doc.write(`const ${outVar} = ${helperConst}(${accessor});`);
-      doc.write(`if (${outVar} === INVALID) return INVALID;`);
+      doc2.write(`const ${outVar} = ${helperConst}(${accessor});`);
+      doc2.write(`if (${outVar} === INVALID) return INVALID;`);
       return outVar;
     }
     throw new ZodCompileUnsupportedError("custom check without a predicate or check function");
@@ -49476,42 +49476,42 @@ ${code}
     "uuid",
     "xid"
   ]);
-  function generateStringFormatCheck(doc, ctx, def, accessor, needsValue = true) {
+  function generateStringFormatCheck(doc2, ctx, def, accessor, needsValue = true) {
     const fmt = def.format;
     if (fmt === "base64") {
       const validator = addConstant(ctx, isValidBase64);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (fmt === "base64url") {
       const validator = addConstant(ctx, isValidBase64URL);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (fmt === "jwt") {
       const validator = addConstant(ctx, isValidJWT);
       const alg = addConstant(ctx, def.alg ?? null);
-      doc.write(`if (!${validator}(${accessor}, ${alg})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor}, ${alg})) return INVALID;`);
       return accessor;
     }
     if (fmt === "ipv6") {
       const validator = addConstant(ctx, isValidIPv6);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (fmt === "cidrv6") {
       const validator = addConstant(ctx, isValidCIDRv6);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (fmt === "credit_card") {
       const validator = addConstant(ctx, isValidCreditCard);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (fmt === "iban") {
       const validator = addConstant(ctx, isValidIBAN);
-      doc.write(`if (!${validator}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${validator}(${accessor})) return INVALID;`);
       return accessor;
     }
     const formatDef = def;
@@ -49520,22 +49520,22 @@ ${code}
       const defConst = addConstant(ctx, def);
       const trimVar = newVar(ctx);
       const urlVar = newVar(ctx);
-      doc.write(`const ${trimVar} = ${accessor}.trim();`);
-      doc.write(`const ${urlVar} = ${parseConst}(${trimVar}, ${defConst});`);
-      doc.write(`if (typeof ${urlVar} === "number") return INVALID;`);
+      doc2.write(`const ${trimVar} = ${accessor}.trim();`);
+      doc2.write(`const ${urlVar} = ${parseConst}(${trimVar}, ${defConst});`);
+      doc2.write(`if (typeof ${urlVar} === "number") return INVALID;`);
       if (formatDef.hostname !== void 0) {
         const hostnameConst = addConstant(ctx, urlHostnameOk);
-        doc.write(`if (!${hostnameConst}(${urlVar}, ${defConst}.hostname)) return INVALID;`);
+        doc2.write(`if (!${hostnameConst}(${urlVar}, ${defConst}.hostname)) return INVALID;`);
       }
       if (formatDef.protocol !== void 0) {
         const protocolConst = addConstant(ctx, urlProtocolOk);
-        doc.write(`if (!${protocolConst}(${urlVar}, ${defConst}.protocol)) return INVALID;`);
+        doc2.write(`if (!${protocolConst}(${urlVar}, ${defConst}.protocol)) return INVALID;`);
       }
       if (!needsValue)
         return null;
       const outputVar = newVar(ctx);
       const outputExpr = formatDef.normalize ? `${urlVar}.href` : `${addConstant(ctx, stripTabAndNewline)}(${trimVar})`;
-      doc.write(`const ${outputVar} = ${outputExpr};`);
+      doc2.write(`const ${outputVar} = ${outputExpr};`);
       return outputVar;
     }
     const customFn = def.fn;
@@ -49543,13 +49543,13 @@ ${code}
       if (isAsyncFunction(customFn))
         throw new ZodCompileUnsupportedError(`async string format ${fmt}`);
       const fnConst = addConstant(ctx, customFn);
-      doc.write(`if (!${fnConst}(${accessor})) return INVALID;`);
+      doc2.write(`if (!${fnConst}(${accessor})) return INVALID;`);
       return accessor;
     }
     if (PATTERN_IS_COMPLETE.has(fmt) && def.pattern) {
       const patternConst = addConstant(ctx, def.pattern);
-      doc.write(`${patternConst}.lastIndex = 0;`);
-      doc.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
+      doc2.write(`${patternConst}.lastIndex = 0;`);
+      doc2.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
       return accessor;
     }
     const format = def.format;
@@ -49557,22 +49557,22 @@ ${code}
       case "regex":
         throw new ZodCompileUnsupportedError("regex format without a pattern");
       case "lowercase":
-        doc.write(`if (${accessor} !== ${accessor}.toLowerCase()) return INVALID;`);
+        doc2.write(`if (${accessor} !== ${accessor}.toLowerCase()) return INVALID;`);
         break;
       case "uppercase":
-        doc.write(`if (${accessor} !== ${accessor}.toUpperCase()) return INVALID;`);
+        doc2.write(`if (${accessor} !== ${accessor}.toUpperCase()) return INVALID;`);
         break;
       case "includes":
-        doc.write(`if (!${accessor}.includes(${esc(def.includes)})) return INVALID;`);
+        doc2.write(`if (!${accessor}.includes(${esc(def.includes)})) return INVALID;`);
         break;
       case "starts_with": {
         const prefix = def.prefix;
-        doc.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc(prefix)}) return INVALID;`);
+        doc2.write(`if (${accessor}.slice(0, ${prefix.length}) !== ${esc(prefix)}) return INVALID;`);
         break;
       }
       case "ends_with": {
         const suffix = def.suffix;
-        doc.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc(suffix)}) return INVALID;`);
+        doc2.write(`if (${accessor}.slice(-${suffix.length}) !== ${esc(suffix)}) return INVALID;`);
         break;
       }
       default: {
@@ -49582,7 +49582,7 @@ ${code}
     }
     return accessor;
   }
-  function generateCheck(doc, ctx, schema, accessor, needsValue = true) {
+  function generateCheck(doc2, ctx, schema, accessor, needsValue = true) {
     const def = schema._zod.def;
     const type = def.type;
     if (def.coerce) {
@@ -49592,117 +49592,117 @@ ${code}
     let typeAccessor;
     switch (type) {
       case "string":
-        typeAccessor = generateStringCheck(doc, ctx, schema, accessor, buildsValue);
+        typeAccessor = generateStringCheck(doc2, ctx, schema, accessor, buildsValue);
         break;
       case "number":
-        typeAccessor = generateNumberCheck(doc, schema, accessor);
+        typeAccessor = generateNumberCheck(doc2, schema, accessor);
         break;
       case "boolean":
-        typeAccessor = generateBooleanCheck(doc, accessor);
+        typeAccessor = generateBooleanCheck(doc2, accessor);
         break;
       case "bigint":
-        typeAccessor = generateBigIntCheck(doc, schema, accessor);
+        typeAccessor = generateBigIntCheck(doc2, schema, accessor);
         break;
       case "symbol":
-        typeAccessor = generateSymbolCheck(doc, accessor);
+        typeAccessor = generateSymbolCheck(doc2, accessor);
         break;
       case "undefined":
-        typeAccessor = generateUndefinedCheck(doc, accessor);
+        typeAccessor = generateUndefinedCheck(doc2, accessor);
         break;
       case "null":
-        typeAccessor = generateNullCheck(doc, accessor);
+        typeAccessor = generateNullCheck(doc2, accessor);
         break;
       case "any":
       case "unknown":
         typeAccessor = accessor;
         break;
       case "never":
-        doc.write("return INVALID;");
+        doc2.write("return INVALID;");
         typeAccessor = accessor;
         break;
       case "void":
-        typeAccessor = generateVoidCheck(doc, accessor);
+        typeAccessor = generateVoidCheck(doc2, accessor);
         break;
       case "nan":
-        typeAccessor = generateNaNCheck(doc, accessor);
+        typeAccessor = generateNaNCheck(doc2, accessor);
         break;
       case "date":
-        typeAccessor = generateDateCheck(doc, accessor);
+        typeAccessor = generateDateCheck(doc2, accessor);
         break;
       case "object":
-        typeAccessor = generateObjectCheck(doc, ctx, schema, accessor, buildsValue);
+        typeAccessor = generateObjectCheck(doc2, ctx, schema, accessor, buildsValue);
         break;
       case "optional":
-        typeAccessor = generateOptionalCheck(doc, ctx, schema, accessor, buildsValue);
+        typeAccessor = generateOptionalCheck(doc2, ctx, schema, accessor, buildsValue);
         break;
       case "nullable":
-        typeAccessor = generateNullableCheck(doc, ctx, schema, accessor, buildsValue);
+        typeAccessor = generateNullableCheck(doc2, ctx, schema, accessor, buildsValue);
         break;
       case "array":
-        typeAccessor = generateArrayCheck(doc, ctx, schema, accessor, buildsValue);
+        typeAccessor = generateArrayCheck(doc2, ctx, schema, accessor, buildsValue);
         break;
       case "literal":
-        typeAccessor = generateLiteralCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateLiteralCheck(doc2, ctx, schema, accessor);
         break;
       case "enum":
-        typeAccessor = generateEnumCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateEnumCheck(doc2, ctx, schema, accessor);
         break;
       case "readonly": {
-        const innerOut = generateWrapperCheck(doc, ctx, schema, accessor);
+        const innerOut = generateWrapperCheck(doc2, ctx, schema, accessor);
         const frozenVar = newVar(ctx);
-        doc.write(`const ${frozenVar} = Object.freeze(${innerOut});`);
+        doc2.write(`const ${frozenVar} = Object.freeze(${innerOut});`);
         typeAccessor = frozenVar;
         break;
       }
       case "success":
-        generateWrapperCheck(doc, ctx, schema, accessor);
+        generateWrapperCheck(doc2, ctx, schema, accessor);
         typeAccessor = "true";
         break;
       case "default":
       case "prefault":
-        typeAccessor = generateDefaultCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateDefaultCheck(doc2, ctx, schema, accessor);
         break;
       case "nonoptional":
-        typeAccessor = generateNonOptionalCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateNonOptionalCheck(doc2, ctx, schema, accessor);
         break;
       case "tuple":
-        typeAccessor = generateTupleCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateTupleCheck(doc2, ctx, schema, accessor);
         break;
       case "union":
-        typeAccessor = generateUnionCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateUnionCheck(doc2, ctx, schema, accessor);
         break;
       case "intersection":
-        typeAccessor = generateIntersectionCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateIntersectionCheck(doc2, ctx, schema, accessor);
         break;
       case "record":
-        typeAccessor = generateRecordCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateRecordCheck(doc2, ctx, schema, accessor);
         break;
       case "map":
-        typeAccessor = generateMapCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateMapCheck(doc2, ctx, schema, accessor);
         break;
       case "set":
-        typeAccessor = generateSetCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateSetCheck(doc2, ctx, schema, accessor);
         break;
       case "file":
-        typeAccessor = generateFileCheck(doc, accessor);
+        typeAccessor = generateFileCheck(doc2, accessor);
         break;
       case "template_literal":
-        typeAccessor = generateTemplateLiteralCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateTemplateLiteralCheck(doc2, ctx, schema, accessor);
         break;
       case "lazy":
-        typeAccessor = generateLazyCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateLazyCheck(doc2, ctx, schema, accessor);
         break;
       case "pipe":
-        typeAccessor = generatePipeCheck(doc, ctx, schema, accessor);
+        typeAccessor = generatePipeCheck(doc2, ctx, schema, accessor);
         break;
       case "custom":
-        typeAccessor = generateCustomCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateCustomCheck(doc2, ctx, schema, accessor);
         break;
       case "transform":
-        typeAccessor = generateTransformCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateTransformCheck(doc2, ctx, schema, accessor);
         break;
       case "catch":
-        typeAccessor = generateCatchCheck(doc, ctx, schema, accessor);
+        typeAccessor = generateCatchCheck(doc2, ctx, schema, accessor);
         break;
       default: {
         void type;
@@ -49711,69 +49711,69 @@ ${code}
     }
     if (typeAccessor === null)
       return null;
-    return generateChecks(doc, ctx, schema, typeAccessor);
+    return generateChecks(doc2, ctx, schema, typeAccessor);
   }
-  function generateStringCheck(doc, ctx, schema, accessor, needsValue = true) {
-    doc.write(`if (typeof ${accessor} !== "string") return INVALID;`);
+  function generateStringCheck(doc2, ctx, schema, accessor, needsValue = true) {
+    doc2.write(`if (typeof ${accessor} !== "string") return INVALID;`);
     const def = schema._zod.def;
     if (def.format === void 0)
       return accessor;
-    return generateStringFormatCheck(doc, ctx, def, accessor, needsValue);
+    return generateStringFormatCheck(doc2, ctx, def, accessor, needsValue);
   }
-  function generateNumberCheck(doc, schema, accessor) {
-    doc.write(`if (typeof ${accessor} !== "number" || !Number.isFinite(${accessor})) return INVALID;`);
+  function generateNumberCheck(doc2, schema, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "number" || !Number.isFinite(${accessor})) return INVALID;`);
     const def = schema._zod.def;
     if (def.check === "number_format" && def.format) {
-      generateNumberFormatCheck(doc, { format: def.format }, accessor);
+      generateNumberFormatCheck(doc2, { format: def.format }, accessor);
     }
     return accessor;
   }
-  function generateBooleanCheck(doc, accessor) {
-    doc.write(`if (typeof ${accessor} !== "boolean") return INVALID;`);
+  function generateBooleanCheck(doc2, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "boolean") return INVALID;`);
     return accessor;
   }
-  function generateBigIntCheck(doc, schema, accessor) {
-    doc.write(`if (typeof ${accessor} !== "bigint") return INVALID;`);
+  function generateBigIntCheck(doc2, schema, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "bigint") return INVALID;`);
     const def = schema._zod.def;
     if (def.format) {
       switch (def.format) {
         case "int64":
-          doc.write(`if (${accessor} < -9223372036854775808n || ${accessor} > 9223372036854775807n) return INVALID;`);
+          doc2.write(`if (${accessor} < -9223372036854775808n || ${accessor} > 9223372036854775807n) return INVALID;`);
           break;
         case "uint64":
-          doc.write(`if (${accessor} < 0n || ${accessor} > 18446744073709551615n) return INVALID;`);
+          doc2.write(`if (${accessor} < 0n || ${accessor} > 18446744073709551615n) return INVALID;`);
           break;
       }
     }
     return accessor;
   }
-  function generateSymbolCheck(doc, accessor) {
-    doc.write(`if (typeof ${accessor} !== "symbol") return INVALID;`);
+  function generateSymbolCheck(doc2, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "symbol") return INVALID;`);
     return accessor;
   }
-  function generateUndefinedCheck(doc, accessor) {
-    doc.write(`if (${accessor} !== undefined) return INVALID;`);
+  function generateUndefinedCheck(doc2, accessor) {
+    doc2.write(`if (${accessor} !== undefined) return INVALID;`);
     return accessor;
   }
-  function generateNullCheck(doc, accessor) {
-    doc.write(`if (${accessor} !== null) return INVALID;`);
+  function generateNullCheck(doc2, accessor) {
+    doc2.write(`if (${accessor} !== null) return INVALID;`);
     return accessor;
   }
-  function generateVoidCheck(doc, accessor) {
-    doc.write(`if (${accessor} !== undefined) return INVALID;`);
+  function generateVoidCheck(doc2, accessor) {
+    doc2.write(`if (${accessor} !== undefined) return INVALID;`);
     return accessor;
   }
-  function generateNaNCheck(doc, accessor) {
-    doc.write(`if (typeof ${accessor} !== "number" || !Number.isNaN(${accessor})) return INVALID;`);
+  function generateNaNCheck(doc2, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "number" || !Number.isNaN(${accessor})) return INVALID;`);
     return accessor;
   }
-  function generateDateCheck(doc, accessor) {
-    doc.write(`if (!(${accessor} instanceof Date) || Number.isNaN(${accessor}.getTime())) return INVALID;`);
+  function generateDateCheck(doc2, accessor) {
+    doc2.write(`if (!(${accessor} instanceof Date) || Number.isNaN(${accessor}.getTime())) return INVALID;`);
     return accessor;
   }
-  function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
+  function generateObjectCheck(doc2, ctx, schema, accessor, buildsValue = true) {
     const def = schema._zod.def;
-    doc.write(`if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`);
+    doc2.write(`if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`);
     const shape = def.shape;
     const keys = Object.keys(shape);
     const symbolKeys = Object.getOwnPropertySymbols(shape);
@@ -49789,31 +49789,31 @@ ${code}
       const propSchema = propShape[key];
       const kx = keyExpr(key);
       const inputVar = newVar(ctx);
-      doc.write(`const ${inputVar} = ${accessor}[${kx}];`);
+      doc2.write(`const ${inputVar} = ${accessor}[${kx}];`);
       if (propSchema._zod.optin !== void 0) {
         const outputVar2 = newVar(ctx);
-        doc.write(`let ${outputVar2} = (() => {`);
-        doc.indented((d) => {
+        doc2.write(`let ${outputVar2} = (() => {`);
+        doc2.indented((d) => {
           const outputAccessor = compileChild(d, ctx, propSchema, inputVar);
           d.write(`return ${outputAccessor};`);
         });
-        doc.write(`})();`);
+        doc2.write(`})();`);
         if (propSchema._zod.optout === "optional") {
-          doc.write(`if (${outputVar2} === INVALID) {`);
-          doc.indented((d) => {
+          doc2.write(`if (${outputVar2} === INVALID) {`);
+          doc2.indented((d) => {
             d.write(`if (${kx} in ${accessor}) return INVALID;`);
             d.write(`${outputVar2} = undefined;`);
           });
-          doc.write(`}`);
+          doc2.write(`}`);
         } else {
-          doc.write(`if (${outputVar2} === INVALID) return INVALID;`);
+          doc2.write(`if (${outputVar2} === INVALID) return INVALID;`);
         }
         propOutputs.set(key, outputVar2);
       } else {
         if (requiresPresenceCheck(propSchema)) {
-          doc.write(`if (!(${kx} in ${accessor})) return INVALID;`);
+          doc2.write(`if (!(${kx} in ${accessor})) return INVALID;`);
         }
-        const outputAccessor = compileChild(doc, ctx, propSchema, inputVar, buildsValue);
+        const outputAccessor = compileChild(doc2, ctx, propSchema, inputVar, buildsValue);
         if (outputAccessor !== null)
           propOutputs.set(key, outputAccessor);
       }
@@ -49824,11 +49824,11 @@ ${code}
       const catchallType = catchall._zod.def.type;
       if (catchallType === "never") {
         const condition = keys.map((k) => `k !== ${esc(k)}`).join(" && ") || "true";
-        doc.write(`for (const k in ${accessor}) {`);
-        doc.indented((d) => {
+        doc2.write(`for (const k in ${accessor}) {`);
+        doc2.indented((d) => {
           d.write(`if (${condition}) return INVALID;`);
         });
-        doc.write(`}`);
+        doc2.write(`}`);
       } else if ((catchallType === "unknown" || catchallType === "any") && !catchall._zod.def.checks?.length) {
         unknownKeysMode = "passthrough";
       } else {
@@ -49840,8 +49840,8 @@ ${code}
     if (!buildsValue) {
       if (unknownKeysMode === "schema") {
         const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
-        doc.write(`for (const k in ${accessor}) {`);
-        doc.indented((d) => {
+        doc2.write(`for (const k in ${accessor}) {`);
+        doc2.indented((d) => {
           d.write(`if (k === "__proto__") continue;`);
           if (knownSet)
             d.write(`if (${knownSet}.has(k)) continue;`);
@@ -49849,31 +49849,31 @@ ${code}
           d.write(`const ${valVar} = ${accessor}[k];`);
           compileChild(d, ctx, catchall, valVar, false);
         });
-        doc.write(`}`);
+        doc2.write(`}`);
       }
       return null;
     }
     if (!hasConditionalKeys) {
       const propLiterals = allKeys.map((k) => `${propKey(k)}: ${propOutputs.get(k)}`).join(", ");
-      doc.write(`const ${outputVar} = { ${propLiterals} };`);
+      doc2.write(`const ${outputVar} = { ${propLiterals} };`);
     } else {
-      doc.write(`const ${outputVar} = {};`);
+      doc2.write(`const ${outputVar} = {};`);
       for (const k of allKeys) {
         const kx = keyExpr(k);
         const out = propOutputs.get(k);
         if (dropsWhenAbsent(propShape[k])) {
-          doc.write(`if (${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
+          doc2.write(`if (${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
         } else if (mayOmitUndefined(propShape[k])) {
-          doc.write(`if (${out} !== undefined || ${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
+          doc2.write(`if (${out} !== undefined || ${kx} in ${accessor}) ${outputVar}[${kx}] = ${out};`);
         } else {
-          doc.write(`${outputVar}[${kx}] = ${out};`);
+          doc2.write(`${outputVar}[${kx}] = ${out};`);
         }
       }
     }
     if (unknownKeysMode !== "none") {
       const knownSet = keys.length > 0 ? addConstant(ctx, new Set(keys)) : null;
-      doc.write(`for (const k in ${accessor}) {`);
-      doc.indented((d) => {
+      doc2.write(`for (const k in ${accessor}) {`);
+      doc2.indented((d) => {
         d.write(`if (k === "__proto__") continue;`);
         if (knownSet)
           d.write(`if (${knownSet}.has(k)) continue;`);
@@ -49886,21 +49886,21 @@ ${code}
           d.write(`${outputVar}[k] = ${catchallOut};`);
         }
       });
-      doc.write(`}`);
+      doc2.write(`}`);
     }
     return outputVar;
   }
-  function generateOptionalCheck(doc, ctx, schema, accessor, buildsValue = true) {
+  function generateOptionalCheck(doc2, ctx, schema, accessor, buildsValue = true) {
     const def = schema._zod.def;
     if (isExactOptional(schema)) {
-      return generateCheck(doc, ctx, def.innerType, accessor, buildsValue);
+      return generateCheck(doc2, ctx, def.innerType, accessor, buildsValue);
     }
     if (def.innerType._zod.optin === "defaulted") {
       const outputVar2 = newVar(ctx);
       const branchVar = newVar(ctx);
-      doc.write(`let ${outputVar2};`);
-      doc.write(`if (${accessor} === undefined) {`);
-      doc.indented((d) => {
+      doc2.write(`let ${outputVar2};`);
+      doc2.write(`if (${accessor} === undefined) {`);
+      doc2.indented((d) => {
         d.write(`const ${branchVar} = (() => {`);
         d.indented((d2) => {
           const innerOutput = generateCheck(d2, ctx, def.innerType, accessor);
@@ -49909,24 +49909,24 @@ ${code}
         d.write(`})();`);
         d.write(`if (${branchVar} !== INVALID) ${outputVar2} = ${branchVar};`);
       });
-      doc.write(`} else {`);
-      doc.indented((d) => {
+      doc2.write(`} else {`);
+      doc2.indented((d) => {
         const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
         d.write(`${outputVar2} = ${innerOutput};`);
       });
-      doc.write(`}`);
+      doc2.write(`}`);
       return outputVar2;
     }
     const outputVar = buildsValue ? newVar(ctx) : null;
     if (outputVar)
-      doc.write(`let ${outputVar};`);
-    doc.write(`if (${accessor} !== undefined) {`);
-    doc.indented((d) => {
+      doc2.write(`let ${outputVar};`);
+    doc2.write(`if (${accessor} !== undefined) {`);
+    doc2.indented((d) => {
       const innerOutput = generateCheck(d, ctx, def.innerType, accessor, buildsValue);
       if (outputVar && innerOutput !== null)
         d.write(`${outputVar} = ${innerOutput};`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
   function isExactOptional(schema) {
@@ -50041,153 +50041,153 @@ ${code}
         return true;
     }
   }
-  function generateNullableCheck(doc, ctx, schema, accessor, buildsValue = true) {
+  function generateNullableCheck(doc2, ctx, schema, accessor, buildsValue = true) {
     const def = schema._zod.def;
     const outputVar = buildsValue ? newVar(ctx) : null;
     if (outputVar)
-      doc.write(`let ${outputVar} = null;`);
-    doc.write(`if (${accessor} !== null) {`);
-    doc.indented((d) => {
+      doc2.write(`let ${outputVar} = null;`);
+    doc2.write(`if (${accessor} !== null) {`);
+    doc2.indented((d) => {
       const innerOutput = generateCheck(d, ctx, def.innerType, accessor, buildsValue);
       if (outputVar && innerOutput !== null)
         d.write(`${outputVar} = ${innerOutput};`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
-  function generateSizeGate(doc, schema, size) {
+  function generateSizeGate(doc2, schema, size) {
     for (const [max, check2] of sizeCaps(schema._zod.def.checks)) {
-      doc.write(`if (${size} > ${numericOperand(max, check2._zod.def.check)}) return INVALID;`);
+      doc2.write(`if (${size} > ${numericOperand(max, check2._zod.def.check)}) return INVALID;`);
     }
   }
-  function generateArrayCheck(doc, ctx, schema, accessor, buildsValue = true) {
+  function generateArrayCheck(doc2, ctx, schema, accessor, buildsValue = true) {
     const def = schema._zod.def;
-    doc.write(`if (!Array.isArray(${accessor})) return INVALID;`);
-    generateSizeGate(doc, schema, `${accessor}.length`);
+    doc2.write(`if (!Array.isArray(${accessor})) return INVALID;`);
+    generateSizeGate(doc2, schema, `${accessor}.length`);
     const outputVar = buildsValue ? newVar(ctx) : null;
     const iVar = newVar(ctx);
     const elemVar = newVar(ctx);
     if (outputVar)
-      doc.write(`const ${outputVar} = new Array(${accessor}.length);`);
-    doc.write(`for (let ${iVar} = 0; ${iVar} < ${accessor}.length; ${iVar}++) {`);
-    doc.indented((d) => {
+      doc2.write(`const ${outputVar} = new Array(${accessor}.length);`);
+    doc2.write(`for (let ${iVar} = 0; ${iVar} < ${accessor}.length; ${iVar}++) {`);
+    doc2.indented((d) => {
       d.write(`const ${elemVar} = ${accessor}[${iVar}];`);
       const elemOutput = compileChild(d, ctx, def.element, elemVar, buildsValue);
       if (outputVar && elemOutput !== null)
         d.write(`${outputVar}[${iVar}] = ${elemOutput};`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
-  function generateLiteralCheck(doc, ctx, schema, accessor) {
+  function generateLiteralCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const values = def.values;
     if (values.length !== 1) {
       const literalSet = addConstant(ctx, new Set(values));
-      doc.write(`if (!${literalSet}.has(${accessor})) return INVALID;`);
+      doc2.write(`if (!${literalSet}.has(${accessor})) return INVALID;`);
       return accessor;
     }
     const value = values[0];
     if (typeof value === "number" && Number.isNaN(value)) {
       const literalSet = addConstant(ctx, new Set(values));
-      doc.write(`if (!${literalSet}.has(${accessor})) return INVALID;`);
+      doc2.write(`if (!${literalSet}.has(${accessor})) return INVALID;`);
       return accessor;
     }
     if (typeof value === "string") {
-      doc.write(`if (${accessor} !== ${esc(value)}) return INVALID;`);
+      doc2.write(`if (${accessor} !== ${esc(value)}) return INVALID;`);
     } else if (typeof value === "number" || typeof value === "boolean") {
-      doc.write(`if (${accessor} !== ${value}) return INVALID;`);
+      doc2.write(`if (${accessor} !== ${value}) return INVALID;`);
     } else if (value === null) {
-      doc.write(`if (${accessor} !== null) return INVALID;`);
+      doc2.write(`if (${accessor} !== null) return INVALID;`);
     } else if (value === void 0) {
-      doc.write(`if (${accessor} !== undefined) return INVALID;`);
+      doc2.write(`if (${accessor} !== undefined) return INVALID;`);
     } else if (typeof value === "bigint") {
-      doc.write(`if (${accessor} !== ${value}n) return INVALID;`);
+      doc2.write(`if (${accessor} !== ${value}n) return INVALID;`);
     } else {
       throw new ZodCompileUnsupportedError(`literal type ${typeof value}`);
     }
     return accessor;
   }
-  function generateEnumCheck(doc, ctx, schema, accessor) {
+  function generateEnumCheck(doc2, ctx, schema, accessor) {
     const values = schema._zod.values;
     if (!values) {
       throw new ZodCompileUnsupportedError("enum schema without enumerated values");
     }
     const enumSet = addConstant(ctx, values);
-    doc.write(`if (!${enumSet}.has(${accessor})) return INVALID;`);
+    doc2.write(`if (!${enumSet}.has(${accessor})) return INVALID;`);
     return accessor;
   }
-  function generateWrapperCheck(doc, ctx, schema, accessor) {
+  function generateWrapperCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
-    return generateCheck(doc, ctx, def.innerType, accessor);
+    return generateCheck(doc2, ctx, def.innerType, accessor);
   }
-  function generateDefaultCheck(doc, ctx, schema, accessor) {
+  function generateDefaultCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const descriptor = Object.getOwnPropertyDescriptor(schema._zod.def, "defaultValue");
     const defaultGetter = descriptor ? () => schema._zod.def.defaultValue : void 0;
     if (schema._zod.def.type === "prefault") {
       if (!defaultGetter) {
-        return generateCheck(doc, ctx, def.innerType, accessor);
+        return generateCheck(doc2, ctx, def.innerType, accessor);
       }
       const defaultFn = addConstant(ctx, defaultGetter);
       const inputVar = newVar(ctx);
-      doc.write(`let ${inputVar} = ${accessor};`);
-      doc.write(`if (${accessor} === undefined) ${inputVar} = ${defaultFn}();`);
-      return generateCheck(doc, ctx, def.innerType, inputVar);
+      doc2.write(`let ${inputVar} = ${accessor};`);
+      doc2.write(`if (${accessor} === undefined) ${inputVar} = ${defaultFn}();`);
+      return generateCheck(doc2, ctx, def.innerType, inputVar);
     }
     const outputVar = newVar(ctx);
     if (defaultGetter) {
       const defaultFn = addConstant(ctx, defaultGetter);
       const cloneFn = addConstant(ctx, shallowClone);
-      doc.write(`let ${outputVar};`);
-      doc.write(`if (${accessor} === undefined) {`);
-      doc.indented((d) => {
+      doc2.write(`let ${outputVar};`);
+      doc2.write(`if (${accessor} === undefined) {`);
+      doc2.indented((d) => {
         d.write(`${outputVar} = ${cloneFn}(${defaultFn}());`);
       });
-      doc.write(`} else {`);
-      doc.indented((d) => {
+      doc2.write(`} else {`);
+      doc2.indented((d) => {
         const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
         d.write(`${outputVar} = ${innerOutput} === undefined ? ${cloneFn}(${defaultFn}()) : ${innerOutput};`);
       });
-      doc.write(`}`);
+      doc2.write(`}`);
     } else {
-      doc.write(`let ${outputVar};`);
-      doc.write(`if (${accessor} !== undefined) {`);
-      doc.indented((d) => {
+      doc2.write(`let ${outputVar};`);
+      doc2.write(`if (${accessor} !== undefined) {`);
+      doc2.indented((d) => {
         const innerOutput = generateCheck(d, ctx, def.innerType, accessor);
         d.write(`${outputVar} = ${innerOutput};`);
       });
-      doc.write(`}`);
+      doc2.write(`}`);
     }
     return outputVar;
   }
-  function generateNonOptionalCheck(doc, ctx, schema, accessor) {
+  function generateNonOptionalCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
-    const innerOutput = generateCheck(doc, ctx, def.innerType, accessor);
+    const innerOutput = generateCheck(doc2, ctx, def.innerType, accessor);
     const outputVar = newVar(ctx);
-    doc.write(`const ${outputVar} = ${innerOutput};`);
-    doc.write(`if (${outputVar} === undefined) return INVALID;`);
+    doc2.write(`const ${outputVar} = ${innerOutput};`);
+    doc2.write(`if (${outputVar} === undefined) return INVALID;`);
     return outputVar;
   }
-  function generateTupleCheck(doc, ctx, schema, accessor) {
+  function generateTupleCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const items = def.items;
     const rest = def.rest;
-    doc.write(`if (!Array.isArray(${accessor})) return INVALID;`);
+    doc2.write(`if (!Array.isArray(${accessor})) return INVALID;`);
     const optinStart = getTupleOptStart2(items, "optin");
     const optoutStart = getTupleOptStart2(items, "optout");
     if (rest) {
-      doc.write(`if (${accessor}.length < ${optinStart}) return INVALID;`);
+      doc2.write(`if (${accessor}.length < ${optinStart}) return INVALID;`);
     } else {
-      doc.write(`if (${accessor}.length < ${optinStart} || ${accessor}.length > ${items.length}) return INVALID;`);
+      doc2.write(`if (${accessor}.length < ${optinStart} || ${accessor}.length > ${items.length}) return INVALID;`);
     }
     const outputVar = newVar(ctx);
-    doc.write(`const ${outputVar} = [];`);
+    doc2.write(`const ${outputVar} = [];`);
     for (let i = 0; i < items.length; i++) {
       const itemSchema = items[i];
       if (i >= optoutStart) {
-        doc.write(`if (${outputVar}.length === ${i}) {`);
-        doc.indented((d) => {
+        doc2.write(`if (${outputVar}.length === ${i}) {`);
+        doc2.indented((d) => {
           d.write(`if (${i} < ${accessor}.length) {`);
           d.indented((d2) => {
             const elemVar = newVar(ctx);
@@ -50215,24 +50215,24 @@ ${code}
           });
           d.write(`}`);
         });
-        doc.write(`}`);
+        doc2.write(`}`);
       } else {
         const elemVar = newVar(ctx);
-        doc.write(`const ${elemVar} = ${accessor}[${i}];`);
-        const elemOutput = compileChild(doc, ctx, itemSchema, elemVar);
-        doc.write(`${outputVar}[${i}] = ${elemOutput};`);
+        doc2.write(`const ${elemVar} = ${accessor}[${i}];`);
+        const elemOutput = compileChild(doc2, ctx, itemSchema, elemVar);
+        doc2.write(`${outputVar}[${i}] = ${elemOutput};`);
       }
     }
     if (rest) {
       const iVar = newVar(ctx);
       const elemVar = newVar(ctx);
-      doc.write(`for (let ${iVar} = ${items.length}; ${iVar} < ${accessor}.length; ${iVar}++) {`);
-      doc.indented((d) => {
+      doc2.write(`for (let ${iVar} = ${items.length}; ${iVar} < ${accessor}.length; ${iVar}++) {`);
+      doc2.indented((d) => {
         d.write(`const ${elemVar} = ${accessor}[${iVar}];`);
         const elemOutput = compileChild(d, ctx, rest, elemVar);
         d.write(`${outputVar}[${iVar}] = ${elemOutput};`);
       });
-      doc.write(`}`);
+      doc2.write(`}`);
     }
     return outputVar;
   }
@@ -50244,59 +50244,59 @@ ${code}
     }
     return 0;
   }
-  function generateUnionCheck(doc, ctx, schema, accessor) {
+  function generateUnionCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const options = def.options;
     if (def.discriminator) {
-      return generateDiscriminatedUnionCheck(doc, ctx, def, accessor);
+      return generateDiscriminatedUnionCheck(doc2, ctx, def, accessor);
     }
     if (def.inclusive === false) {
       throw new ZodCompileUnsupportedError("exclusive unions (z.xor)");
     }
     if (options.length === 0) {
-      doc.write("return INVALID;");
+      doc2.write("return INVALID;");
       return accessor;
     }
     if (options.length === 1) {
-      return generateCheck(doc, ctx, options[0], accessor);
+      return generateCheck(doc2, ctx, options[0], accessor);
     }
     const allLiterals = options.every((opt) => opt._zod.def.type === "literal" && !opt._zod.def.checks?.length);
     if (allLiterals) {
       const values = new Set(options.flatMap((opt) => opt._zod.def.values));
       const valuesConst = addConstant(ctx, values);
-      doc.write(`if (!${valuesConst}.has(${accessor})) return INVALID;`);
+      doc2.write(`if (!${valuesConst}.has(${accessor})) return INVALID;`);
       return accessor;
     }
     const outputVar = newVar(ctx);
-    doc.write(`let ${outputVar};`);
+    doc2.write(`let ${outputVar};`);
     for (let i = 0; i < options.length; i++) {
       const opt = options[i];
       if (i === 0) {
-        doc.write(`${outputVar} = (() => {`);
+        doc2.write(`${outputVar} = (() => {`);
       } else {
-        doc.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
+        doc2.write(`if (${outputVar} === INVALID) ${outputVar} = (() => {`);
       }
-      doc.indented((d) => {
+      doc2.indented((d) => {
         const branchOutput = generateCheck(d, ctx, opt, accessor);
         d.write(`return ${branchOutput};`);
       });
-      doc.write(`})();`);
+      doc2.write(`})();`);
     }
-    doc.write(`if (${outputVar} === INVALID) return INVALID;`);
+    doc2.write(`if (${outputVar} === INVALID) return INVALID;`);
     return outputVar;
   }
-  function generateDiscriminatedUnionCheck(doc, ctx, def, accessor) {
+  function generateDiscriminatedUnionCheck(doc2, ctx, def, accessor) {
     if (def.unionFallback) {
       throw new ZodCompileUnsupportedError("discriminated union with unionFallback");
     }
     if (def.options.length === 0) {
-      doc.write("return INVALID;");
+      doc2.write("return INVALID;");
       return accessor;
     }
     const discVar = newVar(ctx);
     const outputVar = newVar(ctx);
-    doc.write(`const ${discVar} = ${accessor}?.[${esc(def.discriminator)}];`);
-    doc.write(`let ${outputVar};`);
+    doc2.write(`const ${discVar} = ${accessor}?.[${esc(def.discriminator)}];`);
+    doc2.write(`let ${outputVar};`);
     let firstBranch = true;
     const claimed = /* @__PURE__ */ new Set();
     for (const option of def.options) {
@@ -50312,15 +50312,15 @@ ${code}
       }
       const conditions = Array.from(values, (value) => literalEquality(ctx, discVar, value));
       const prefix = firstBranch ? "if" : "else if";
-      doc.write(`${prefix} (${conditions.join(" || ")}) {`);
-      doc.indented((d) => {
+      doc2.write(`${prefix} (${conditions.join(" || ")}) {`);
+      doc2.indented((d) => {
         const branchOutput = generateCheck(d, ctx, option, accessor);
         d.write(`${outputVar} = ${branchOutput};`);
       });
-      doc.write(`}`);
+      doc2.write(`}`);
       firstBranch = false;
     }
-    doc.write(`else { return INVALID; }`);
+    doc2.write(`else { return INVALID; }`);
     return outputVar;
   }
   function literalEquality(ctx, accessor, value) {
@@ -50345,25 +50345,25 @@ ${code}
     }
     throw new ZodCompileUnsupportedError(`literal discriminator value ${String(value)}`);
   }
-  function generateIntersectionCheck(doc, ctx, schema, accessor) {
+  function generateIntersectionCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     ctx.definite = false;
-    const leftOutput = compileChild(doc, ctx, def.left, accessor);
-    const rightOutput = compileChild(doc, ctx, def.right, accessor);
+    const leftOutput = compileChild(doc2, ctx, def.left, accessor);
+    const rightOutput = compileChild(doc2, ctx, def.right, accessor);
     const mergeConst = addConstant(ctx, mergeValues);
     const mergedVar = newVar(ctx);
-    doc.write(`const ${mergedVar} = ${mergeConst}(${leftOutput}, ${rightOutput});`);
-    doc.write(`if (!${mergedVar}.valid) return INVALID;`);
+    doc2.write(`const ${mergedVar} = ${mergeConst}(${leftOutput}, ${rightOutput});`);
+    doc2.write(`if (!${mergedVar}.valid) return INVALID;`);
     return `${mergedVar}.data`;
   }
-  function generateRecordCheck(doc, ctx, schema, accessor) {
+  function generateRecordCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const isPlainObjectConst = addConstant(ctx, isPlainObject2);
-    doc.write(`if (!${isPlainObjectConst}(${accessor})) return INVALID;`);
+    doc2.write(`if (!${isPlainObjectConst}(${accessor})) return INVALID;`);
     const outputVar = newVar(ctx);
     const kVar = newVar(ctx);
     const valVar = newVar(ctx);
-    doc.write(`const ${outputVar} = {};`);
+    doc2.write(`const ${outputVar} = {};`);
     const recordDef = def;
     const keyValues = recordDef.partial ? void 0 : def.keyType._zod.values;
     if (keyValues) {
@@ -50378,15 +50378,15 @@ ${code}
         }
         inputKeys.push(inputKey);
         const keyConst = addConstant(ctx, key);
-        const outKey = generateCheck(doc, ctx, def.keyType, keyConst);
+        const outKey = generateCheck(doc2, ctx, def.keyType, keyConst);
         const valueVar = newVar(ctx);
-        doc.write(`const ${valueVar} = ${accessor}[${literalPropertyKey(ctx, inputKey)}];`);
-        const valOutput = compileChild(doc, ctx, def.valueType, valueVar);
-        doc.write(`${outputVar}[${outKey}] = ${valOutput};`);
+        doc2.write(`const ${valueVar} = ${accessor}[${literalPropertyKey(ctx, inputKey)}];`);
+        const valOutput = compileChild(doc2, ctx, def.valueType, valueVar);
+        doc2.write(`${outputVar}[${outKey}] = ${valOutput};`);
       }
       const knownKeysConst = addConstant(ctx, new Set(inputKeys));
-      doc.write(`for (const ${kVar} in ${accessor}) {`);
-      doc.indented((d) => {
+      doc2.write(`for (const ${kVar} in ${accessor}) {`);
+      doc2.indented((d) => {
         d.write(`if (${knownKeysConst}.has(${kVar})) continue;`);
         if (recordDef.mode === "loose") {
           d.write(`if (${kVar} !== "__proto__") ${outputVar}[${kVar}] = ${accessor}[${kVar}];`);
@@ -50394,7 +50394,7 @@ ${code}
           d.write(`return INVALID;`);
         }
       });
-      doc.write(`}`);
+      doc2.write(`}`);
       return outputVar;
     }
     const keyDef = def.keyType._zod.def;
@@ -50407,7 +50407,7 @@ ${code}
       const keyFast = addConstant(ctx, keyFn);
       const numericConst = addConstant(ctx, number);
       const outKeyVar = newVar(ctx);
-      emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
+      emitOwnKeys(doc2, ctx, accessor, kVar, (d) => {
         d.write(`let ${outKeyVar} = ${keyFast}(${kVar});`);
         d.write(`if (${outKeyVar} === INVALID && typeof ${kVar} === "string" && ${numericConst}.test(${kVar})) ${outKeyVar} = ${keyFast}(Number(${kVar}));`);
         if (isLoose) {
@@ -50423,29 +50423,29 @@ ${code}
       });
       return outputVar;
     }
-    emitOwnKeys(doc, ctx, accessor, kVar, (d) => {
+    emitOwnKeys(doc2, ctx, accessor, kVar, (d) => {
       d.write(`const ${valVar} = ${accessor}[${kVar}];`);
       const valOutput = compileChild(d, ctx, def.valueType, valVar);
       d.write(`${outputVar}[${kVar}] = ${valOutput};`);
     }, `return INVALID;`);
     return outputVar;
   }
-  function emitOwnKeys(doc, ctx, accessor, kVar, body, onSymbol) {
+  function emitOwnKeys(doc2, ctx, accessor, kVar, body, onSymbol) {
     const propIsEnumerableConst = addConstant(ctx, Object.prototype.propertyIsEnumerable);
     const symsVar = newVar(ctx);
     const keysVar = newVar(ctx);
     const iVar = newVar(ctx);
-    doc.write(`const ${symsVar} = Object.getOwnPropertySymbols(${accessor});`);
-    doc.write(`const ${keysVar} = Object.getOwnPropertyNames(${accessor});`);
-    doc.write(`for (let ${iVar} = 0; ${iVar} < ${keysVar}.length; ${iVar}++) {`);
-    doc.indented((d) => {
+    doc2.write(`const ${symsVar} = Object.getOwnPropertySymbols(${accessor});`);
+    doc2.write(`const ${keysVar} = Object.getOwnPropertyNames(${accessor});`);
+    doc2.write(`for (let ${iVar} = 0; ${iVar} < ${keysVar}.length; ${iVar}++) {`);
+    doc2.indented((d) => {
       d.write(`const ${kVar} = ${keysVar}[${iVar}];`);
       d.write(`if (${kVar} === "__proto__" || !${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
       body(d);
     });
-    doc.write(`}`);
-    doc.write(`for (let ${iVar} = 0; ${iVar} < ${symsVar}.length; ${iVar}++) {`);
-    doc.indented((d) => {
+    doc2.write(`}`);
+    doc2.write(`for (let ${iVar} = 0; ${iVar} < ${symsVar}.length; ${iVar}++) {`);
+    doc2.indented((d) => {
       d.write(`const ${kVar} = ${symsVar}[${iVar}];`);
       d.write(`if (!${propIsEnumerableConst}.call(${accessor}, ${kVar})) continue;`);
       if (onSymbol)
@@ -50453,65 +50453,65 @@ ${code}
       else
         body(d);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
   }
   function literalPropertyKey(ctx, key) {
     if (typeof key === "string")
       return esc(key);
     return addConstant(ctx, key);
   }
-  function generateMapCheck(doc, ctx, schema, accessor) {
+  function generateMapCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
-    doc.write(`if (!(${accessor} instanceof Map)) return INVALID;`);
-    generateSizeGate(doc, schema, `${accessor}.size`);
+    doc2.write(`if (!(${accessor} instanceof Map)) return INVALID;`);
+    generateSizeGate(doc2, schema, `${accessor}.size`);
     const outputVar = newVar(ctx);
     const kVar = newVar(ctx);
     const valVar = newVar(ctx);
-    doc.write(`const ${outputVar} = new Map();`);
-    doc.write(`for (const [${kVar}, ${valVar}] of ${accessor}) {`);
-    doc.indented((d) => {
+    doc2.write(`const ${outputVar} = new Map();`);
+    doc2.write(`for (const [${kVar}, ${valVar}] of ${accessor}) {`);
+    doc2.indented((d) => {
       const keyOutput = generateCheck(d, ctx, def.keyType, kVar);
       const valOutput = generateCheck(d, ctx, def.valueType, valVar);
       d.write(`${outputVar}.set(${keyOutput}, ${valOutput});`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
-  function generateSetCheck(doc, ctx, schema, accessor) {
+  function generateSetCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
-    doc.write(`if (!(${accessor} instanceof Set)) return INVALID;`);
-    generateSizeGate(doc, schema, `${accessor}.size`);
+    doc2.write(`if (!(${accessor} instanceof Set)) return INVALID;`);
+    generateSizeGate(doc2, schema, `${accessor}.size`);
     const outputVar = newVar(ctx);
     const valVar = newVar(ctx);
-    doc.write(`const ${outputVar} = new Set();`);
-    doc.write(`for (const ${valVar} of ${accessor}) {`);
-    doc.indented((d) => {
+    doc2.write(`const ${outputVar} = new Set();`);
+    doc2.write(`for (const ${valVar} of ${accessor}) {`);
+    doc2.indented((d) => {
       const valOutput = generateCheck(d, ctx, def.valueType, valVar);
       d.write(`${outputVar}.add(${valOutput});`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
-  function generateFileCheck(doc, accessor) {
-    doc.write(`if (!(${accessor} instanceof File)) return INVALID;`);
+  function generateFileCheck(doc2, accessor) {
+    doc2.write(`if (!(${accessor} instanceof File)) return INVALID;`);
     return accessor;
   }
-  function generateTemplateLiteralCheck(doc, ctx, schema, accessor) {
-    doc.write(`if (typeof ${accessor} !== "string") return INVALID;`);
+  function generateTemplateLiteralCheck(doc2, ctx, schema, accessor) {
+    doc2.write(`if (typeof ${accessor} !== "string") return INVALID;`);
     const pattern = schema._zod.pattern;
     if (pattern) {
       const patternConst = addConstant(ctx, pattern);
-      doc.write(`${patternConst}.lastIndex = 0;`);
-      doc.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
+      doc2.write(`${patternConst}.lastIndex = 0;`);
+      doc2.write(`if (!${patternConst}.test(${accessor})) return INVALID;`);
     }
     return accessor;
   }
-  function generateLazyCheck(doc, ctx, schema, accessor) {
+  function generateLazyCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     const getterConst = addUserConstant(ctx, def.getter);
     const cacheConst = addConstant(ctx, { parser: null });
-    doc.write(`if (!${cacheConst}.parser) {`);
-    doc.indented((d) => {
+    doc2.write(`if (!${cacheConst}.parser) {`);
+    doc2.indented((d) => {
       d.write(`const inner = ${getterConst}();`);
       d.write(`${cacheConst}.parser = function(input) {`);
       d.indented((d2) => {
@@ -50520,15 +50520,15 @@ ${code}
       });
       d.write(`};`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     const outputVar = newVar(ctx);
-    doc.write(`const ${outputVar} = ${cacheConst}.parser(${accessor});`);
-    doc.write(`if (${outputVar} === INVALID) return INVALID;`);
+    doc2.write(`const ${outputVar} = ${cacheConst}.parser(${accessor});`);
+    doc2.write(`if (${outputVar} === INVALID) return INVALID;`);
     return outputVar;
   }
-  function generatePipeCheck(doc, ctx, schema, accessor) {
+  function generatePipeCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
-    const inputOutput = generateCheck(doc, ctx, def.in, accessor);
+    const inputOutput = generateCheck(doc2, ctx, def.in, accessor);
     if (def.transform) {
       if (isAsyncFunction(def.transform)) {
         throw new ZodCompileAsyncError("z.compile: async transforms in pipes are not supported");
@@ -50543,17 +50543,17 @@ ${code}
       };
       const helperConst = addUserConstant(ctx, helperFn);
       const transformedVar = newVar(ctx);
-      doc.write(`const ${transformedVar} = ${helperConst}(${inputOutput});`);
-      doc.write(`if (${transformedVar} === INVALID) return INVALID;`);
-      return generateCheck(doc, ctx, def.out, transformedVar);
+      doc2.write(`const ${transformedVar} = ${helperConst}(${inputOutput});`);
+      doc2.write(`if (${transformedVar} === INVALID) return INVALID;`);
+      return generateCheck(doc2, ctx, def.out, transformedVar);
     } else {
-      return generateCheck(doc, ctx, def.out, inputOutput);
+      return generateCheck(doc2, ctx, def.out, inputOutput);
     }
   }
   function isAsyncFunction(fn) {
     return typeof fn === "function" && (fn.constructor.name === "AsyncFunction" || fn[Symbol.toStringTag] === "AsyncFunction");
   }
-  function generateCustomCheck(doc, ctx, schema, accessor) {
+  function generateCustomCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     if (def.fn) {
       if (isAsyncFunction(def.fn)) {
@@ -50562,9 +50562,9 @@ ${code}
       const fnConst = addUserConstant(ctx, def.fn);
       const throwAsyncConst = addConstant(ctx, throwAsync);
       const resVar = newVar(ctx);
-      doc.write(`const ${resVar} = ${fnConst}(${accessor});`);
-      doc.write(`if (${resVar} instanceof Promise) ${throwAsyncConst}();`);
-      doc.write(`if (!${resVar}) return INVALID;`);
+      doc2.write(`const ${resVar} = ${fnConst}(${accessor});`);
+      doc2.write(`if (${resVar} instanceof Promise) ${throwAsyncConst}();`);
+      doc2.write(`if (!${resVar}) return INVALID;`);
     } else {
       throw new ZodCompileUnsupportedError("custom schema without a predicate function");
     }
@@ -50579,30 +50579,30 @@ ${code}
       return r.value;
     return catchValue();
   }
-  function generateCatchCheck(doc, ctx, schema, accessor) {
+  function generateCatchCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     if (!def.catchValue[CONSTANT_CATCH]) {
       throw new ZodCompileUnsupportedError("catch with a callback (only a constant catch value compiles)", false);
     }
     const outputVar = newVar(ctx);
-    doc.write(`let ${outputVar} = (() => {`);
-    doc.indented((d) => {
+    doc2.write(`let ${outputVar} = (() => {`);
+    doc2.indented((d) => {
       const innerOut = compileChild(d, ctx, def.innerType, accessor);
       d.write(`return ${innerOut};`);
     });
-    doc.write(`})();`);
+    doc2.write(`})();`);
     const innerConst = addConstant(ctx, def.innerType);
     const catchConst = addUserConstant(ctx, def.catchValue);
     const catchHelperConst = addConstant(ctx, runtimeCatch);
-    doc.write(`if (${outputVar} === INVALID) {`);
-    doc.indented((d) => {
+    doc2.write(`if (${outputVar} === INVALID) {`);
+    doc2.indented((d) => {
       d.write(`${outputVar} = ${catchHelperConst}(${innerConst}, ${catchConst}, ${accessor});`);
       d.write(`if (${outputVar} === INVALID) return INVALID;`);
     });
-    doc.write(`}`);
+    doc2.write(`}`);
     return outputVar;
   }
-  function generateTransformCheck(doc, ctx, schema, accessor) {
+  function generateTransformCheck(doc2, ctx, schema, accessor) {
     const def = schema._zod.def;
     if (def.transform) {
       if (isAsyncFunction(def.transform)) {
@@ -50618,8 +50618,8 @@ ${code}
       };
       const helperConst = addUserConstant(ctx, helperFn);
       const outputVar = newVar(ctx);
-      doc.write(`const ${outputVar} = ${helperConst}(${accessor});`);
-      doc.write(`if (${outputVar} === INVALID) return INVALID;`);
+      doc2.write(`const ${outputVar} = ${helperConst}(${accessor});`);
+      doc2.write(`if (${outputVar} === INVALID) return INVALID;`);
       return outputVar;
     }
     return accessor;
@@ -56229,69 +56229,60 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const [size, setSize2] = (0, import_react34.useState)(null);
     const left2 = Math.max(6, Math.min(x, viewportWidth - (size?.w ?? 160) - 6));
     const top = size && y + size.h > viewportHeight ? Math.max(6, y - size.h) : y;
-    return (
-      // Backdrop: a plain press target. It must not claim the responder, otherwise the sidebar
-      // cannot be scrolled (or interacted with) while the menu is open.
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-        MemoedPressable,
-        {
-          accessibilityRole: "button",
-          accessibilityLabel: "Close menu",
-          onPress: onClose,
-          style: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: 50 },
-          children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-            View,
-            {
-              onLayout: (event2) => {
-                const { width, height } = event2.nativeEvent.layout;
-                setSize2({ w: width, h: height });
-              },
-              style: {
-                position: "absolute",
-                left: left2,
-                top,
-                minWidth: 170,
-                paddingVertical: 4,
-                borderRadius: 8,
-                backgroundColor: theme2.colors.surface1,
-                borderColor: theme2.colors.border,
-                borderWidth: 1,
-                opacity: 0.98
-              },
-              children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-                MemoedPressable,
-                {
-                  accessibilityRole: "menuitem",
-                  disabled: entry.disabled,
-                  onPress: () => {
-                    onClose();
-                    entry.onSelect();
-                  },
-                  style: (state) => ({
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    backgroundColor: state.pressed || state.hovered === true ? theme2.colors.surface2 : "transparent",
-                    cursor: "pointer",
-                    opacity: entry.disabled ? 0.45 : 1
-                  }),
-                  children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
-                    Text,
-                    {
-                      numberOfLines: 1,
-                      style: {
-                        fontSize: 12,
-                        color: entry.danger ? theme2.colors.statusDanger : theme2.colors.foreground
-                      },
-                      children: entry.label
-                    }
-                  )
+    return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+      View,
+      {
+        onLayout: (event2) => {
+          const { width, height } = event2.nativeEvent.layout;
+          setSize2({ w: width, h: height });
+        },
+        style: {
+          position: "absolute",
+          left: left2,
+          top,
+          minWidth: 170,
+          paddingVertical: 4,
+          borderRadius: 8,
+          backgroundColor: theme2.colors.surface1,
+          borderColor: theme2.colors.border,
+          borderWidth: 1,
+          opacity: 0.98,
+          zIndex: 50,
+          elevation: 50
+        },
+        onStartShouldSetResponder: () => true,
+        onResponderRelease: (event2) => event2.stopPropagation(),
+        children: entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+          MemoedPressable,
+          {
+            accessibilityRole: "menuitem",
+            disabled: entry.disabled,
+            onPress: () => {
+              onClose();
+              entry.onSelect();
+            },
+            style: (state) => ({
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              backgroundColor: state.pressed || state.hovered === true ? theme2.colors.surface2 : "transparent",
+              cursor: "pointer",
+              opacity: entry.disabled ? 0.45 : 1
+            }),
+            children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+              Text,
+              {
+                numberOfLines: 1,
+                style: {
+                  fontSize: 12,
+                  color: entry.danger ? theme2.colors.statusDanger : theme2.colors.foreground
                 },
-                entry.id
-              ))
-            }
-          )
-        }
-      )
+                children: entry.label
+              }
+            )
+          },
+          entry.id
+        ))
+      }
     );
   }
   function RenameField({
@@ -56444,6 +56435,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     view,
     controller,
     openMenu,
+    closeMenu,
     renamingId = null,
     onRenameEnd
   }) {
@@ -56475,13 +56467,17 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const onPointerDown = (0, import_react35.useCallback)(
       (event2) => {
         const button = event2.nativeEvent.button;
+        if (button === 0) {
+          closeMenu?.();
+          return;
+        }
         if (button !== 1 && button !== 2) return;
         event2.preventDefault?.();
         event2.nativeEvent.preventDefault?.();
         if (button === 1) archive();
         else openMenu(reference, { x: event2.nativeEvent.clientX ?? 0, y: event2.nativeEvent.clientY ?? 0 });
       },
-      [archive, openMenu, reference]
+      [archive, closeMenu, openMenu, reference]
     );
     const onContextMenu = (0, import_react35.useCallback)((event2) => {
       event2.preventDefault?.();
@@ -56669,6 +56665,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     controller,
     ordered = false,
     openMenu,
+    closeMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56682,6 +56679,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         enabled: ordered,
         view,
         openMenu,
+        closeMenu,
         renamingId,
         onRenameEnd
       },
@@ -56695,6 +56693,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     enabled,
     view,
     openMenu,
+    closeMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56710,7 +56709,18 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       return drop.half === "before" ? "top" : "bottom";
     })();
     if (!enabled)
-      return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(WorkspaceRow, { reference, view, controller, openMenu, renamingId, onRenameEnd });
+      return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+        WorkspaceRow,
+        {
+          reference,
+          view,
+          controller,
+          openMenu,
+          closeMenu,
+          renamingId,
+          onRenameEnd
+        }
+      );
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
       DropZone,
       {
@@ -56730,6 +56740,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             view,
             controller,
             openMenu,
+            closeMenu,
             renamingId,
             onRenameEnd
           }
@@ -56752,6 +56763,57 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (reference) return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectHeading, { reference, view, trailing, onlyNew: newWorkspaceOnly });
     if (newWorkspaceOnly) return null;
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Heading, { title: title ?? projectKey, view });
+  }
+
+  // client/web.ts
+  function doc() {
+    if (Platform.OS !== "web") return null;
+    const candidate = globalThis.document;
+    return candidate ?? null;
+  }
+  var installed = null;
+  function isInsideRow(target) {
+    if (!target || typeof target !== "object") return false;
+    const node2 = target;
+    if (typeof node2.closest !== "function") return false;
+    return !!node2.closest('[data-testid^="ws-"], [role="menuitem"], [aria-label="Close menu"]');
+  }
+  function isEditable(target) {
+    if (!target || typeof target !== "object") return false;
+    const node2 = target;
+    if (node2.isContentEditable) return true;
+    return typeof node2.closest === "function" && !!node2.closest("input, textarea");
+  }
+  function onEscapeKey(onEscape) {
+    if (Platform.OS !== "web") return { remove() {
+    } };
+    const document2 = doc();
+    if (!document2) return { remove() {
+    } };
+    const listener = (event2) => {
+      const key = event2.key;
+      if (key === "Escape") onEscape();
+    };
+    document2.addEventListener("keydown", listener);
+    return { remove: () => document2.removeEventListener("keydown", listener) };
+  }
+  function suppressNativeContextMenuOnRows() {
+    const document2 = doc();
+    if (!document2) return { remove() {
+    } };
+    if (installed) return installed;
+    const listener = (event2) => {
+      if (isEditable(event2.target)) return;
+      if (isInsideRow(event2.target)) event2.preventDefault();
+    };
+    document2.addEventListener("contextmenu", listener);
+    installed = {
+      remove() {
+        document2.removeEventListener("contextmenu", listener);
+        installed = null;
+      }
+    };
+    return installed;
   }
 
   // client/collapsible.tsx
@@ -56827,6 +56889,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     sectionInfo,
     zonePrefix,
     openMenu,
+    closeMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56844,6 +56907,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           controller,
           ordered: true,
           openMenu,
+          closeMenu,
           renamingId,
           onRenameEnd
         }
@@ -56882,6 +56946,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     controller,
     order,
     openMenu,
+    closeMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56945,6 +57010,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               sectionInfo: info,
               zonePrefix: `section:${section.id}`,
               openMenu,
+              closeMenu,
               renamingId,
               onRenameEnd
             },
@@ -56960,6 +57026,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     controller,
     order,
     openMenu,
+    closeMenu,
     renamingId,
     onRenameEnd
   }) {
@@ -56982,6 +57049,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         sectionInfo: info,
         zonePrefix: "unsectioned",
         openMenu,
+        closeMenu,
         renamingId,
         onRenameEnd
       },
@@ -56999,6 +57067,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       setMenu({ workspace: reference, x: at.x, y: at.y });
     }, []);
     const onRenameEnd = (0, import_react37.useCallback)(() => setRenamingId(null), []);
+    const closeMenu = (0, import_react37.useCallback)(() => setMenu((current) => current ? null : current), []);
+    (0, import_react37.useEffect)(() => {
+      if (!menu) return;
+      const listener = onEscapeKey(closeMenu);
+      return () => listener.remove();
+    }, [menu, closeMenu]);
     const pinned = useWorkspaces({ where: (item) => !!item.pinnedAt, ...byName });
     const assign = useMutation({
       mutationFn: async ({ reference, to }) => {
@@ -57118,6 +57192,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 controller,
                 order: settings.values.order ?? [],
                 openMenu,
+                closeMenu,
                 renamingId,
                 onRenameEnd
               }
@@ -57144,6 +57219,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   view,
                   controller,
                   openMenu,
+                  closeMenu,
                   renamingId,
                   onRenameEnd
                 }
@@ -57160,6 +57236,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 controller,
                 order: settings.values.order ?? [],
                 openMenu,
+                closeMenu,
                 renamingId,
                 onRenameEnd
               },
@@ -57281,6 +57358,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     ] });
   }
   var queryClient = new QueryClient();
+  suppressNativeContextMenuOnRows();
   globalThis.__addBareWorkspace = __addBareWorkspace;
   (0, import_client3.createRoot)(document.getElementById("root")).render(
     /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [
