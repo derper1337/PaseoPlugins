@@ -18,11 +18,15 @@ an optional CRT layer on top.
   inlined in the plugin, so nothing loads from the network.
 - **Square corners** (web/desktop): every border radius is removed, matching
   Cogmind's hard-edged panels.
-- **Message jump widget** (web/desktop): a compact ▲▼ pad in the bottom-left
-  corner of the chat transcript that jumps to your previous / next message.
-  Complements the built-in outline rail with sequential stepping. Toggles via
-  Settings → Plugins → Cogmind Theme, Ctrl+K ("Cogmind: jump …") or
-  Mod+Alt+ArrowUp / Mod+Alt+ArrowDown.
+- **Message jump widget** (web/desktop): a compact ▲▼ pad near the chat's
+  bottom-left that jumps to your previous / next message. Complements the
+  built-in outline rail with sequential stepping. The pad is placement-aware:
+  it docks in the composer's left gutter when there is room, else under the
+  composer, else at the transcript's bottom-left corner walking upward past
+  interactive rows — it never covers clickable app elements (turn footers,
+  subagent chips, composer controls). Toggles via Settings → Plugins →
+  Cogmind Theme, Ctrl+K ("Cogmind: jump …") or Mod+Alt+ArrowUp /
+  Mod+Alt+ArrowDown.
 
 ## How it works
 

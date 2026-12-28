@@ -47,6 +47,7 @@ declare const document: {
   createTextNode(text: string): unknown;
   getElementById(id: string): CogmindEl | null;
   querySelectorAll(selector: string): ArrayLike<CogmindEl>;
+  elementsFromPoint(x: number, y: number): ArrayLike<CogmindEl>;
 };
 declare const localStorage: {
   getItem(key: string): string | null;
@@ -366,7 +367,7 @@ function ensureJumpWidget(): CogmindEl | null {
 
 /** Position / show / hide the widget against the live transcript rect.
  * Runs on every debounced DOM scan, so pane resizes and sidebar toggles
- * keep the pad in the transcript's bottom-left corner. */
+ * keep the pad in a free spot near the chat's bottom-left. */
 function updateJumpWidget(): void {
   if (!settings().jumpWidget) {
     removeJumpWidget();
@@ -379,13 +380,84 @@ function updateJumpWidget(): void {
     w.style.display = "none";
     return;
   }
-  const r = rect(scroller);
-  const size = 30;
-  const inset = 10;
-  const gap = 8;
+  const tr = rect(scroller);
+  const spot = findJumpSpot(tr, w);
   w.style.display = "flex";
-  w.style.left = `${Math.round(r.x + inset)}px`;
-  w.style.top = `${Math.round(r.y + r.height - size - gap)}px`;
+  w.style.left = `${Math.round(spot.x)}px`;
+  w.style.top = `${Math.round(spot.y)}px`;
+}
+
+const JUMP_W = 56;
+const JUMP_H = 30;
+const INTERACTIVE_SEL =
+  'button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"]';
+
+/** True when any interactive app element sits under the widget rect: our
+ * pad must never steal clicks from the turn footer, subagent chips,
+ * composer controls or the outline rail. pointer-events:none decorations
+ * (CRT overlay, bands) are skipped by hit testing automatically. */
+function coversInteractive(x: number, y: number, widget: CogmindEl): boolean {
+  const points: Array<[number, number]> = [
+    [x + 4, y + JUMP_H / 2],
+    [x + JUMP_W - 4, y + JUMP_H / 2],
+    [x + JUMP_W / 2, y + 4],
+    [x + JUMP_W / 2, y + JUMP_H - 4],
+  ];
+  for (const [px, py] of points) {
+    let stack: ArrayLike<CogmindEl>;
+    try {
+      stack = document.elementsFromPoint(px, py);
+    } catch {
+      return true;
+    }
+    for (const el of Array.from(stack)) {
+      // Anything belonging to the widget itself (buttons, svg, paths) is safe.
+      if (el === widget || el.closest(`#${COGMIND_IDS.jumpWidget}`)) continue;
+      if (el.closest(INTERACTIVE_SEL)) return true;
+      // Non-interactive paint above is fine (e.g. the CRT overlay is
+      // pointer-events:none and never shows up here); keep scanning down
+      // the stack for an interactive element.
+    }
+  }
+  return false;
+}
+
+/** Free-spot search, best candidate first:
+ * 1. the composer's left gutter (dead space on wide layouts),
+ * 2. the strip between the composer and the window bottom,
+ * 3. the transcript's bottom-left corner, nudged upward past anything
+ *    interactive (turn footers, subagent chips, the outline rail). */
+function findJumpSpot(tr: { x: number; y: number; width: number; height: number }, widget: CogmindEl): { x: number; y: number } {
+  let composer: { x: number; y: number; width: number; height: number } | null = null;
+  for (const el of Array.from(document.querySelectorAll('[data-testid="message-input-root"]'))) {
+    const r = rect(el);
+    if (r.width > 120 && r.height > 40) {
+      composer = r;
+      break;
+    }
+  }
+
+  // 1. Left of the composer card.
+  if (composer && composer.x - tr.x >= JUMP_W + 20) {
+    const x = composer.x - JUMP_W - 8;
+    const y = composer.y + Math.max(0, (composer.height - JUMP_H) / 2);
+    return { x, y: Math.min(Math.max(y, composer.y - 2), composer.y + composer.height - JUMP_H) };
+  }
+
+  // 2. Under the composer, above the window edge.
+  const vh = viewportH();
+  if (composer && vh - (composer.y + composer.height) >= JUMP_H + 10) {
+    return { x: tr.x + 10, y: composer.y + composer.height + 6 };
+  }
+
+  // 3. Bottom-left of the transcript, walking up over interactive rows.
+  let x = tr.x + 10;
+  let y = tr.y + tr.height - JUMP_H - 8;
+  for (let i = 0; i < 12 && y > tr.y + 8; i++) {
+    if (!coversInteractive(x, y, widget)) break;
+    y -= 36;
+  }
+  return { x, y };
 }
 
 /** Jump to the previous (-1) or next (+1) user message relative to the
