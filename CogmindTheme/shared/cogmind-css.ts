@@ -82,6 +82,21 @@ export function buildCogmindCss(settings: CogmindSettings): string {
     parts.push("*, *::before, *::after { border-radius: 0 !important; }");
   }
 
+  // Sidebar session status indicators: the 6px status dots and the running
+  // ring are tiny against the phosphor palette. The row container is a fixed
+  // 16x20 flex box with center alignment, so growing the glyph inside it
+  // never pushes the title text or the timestamp aside. Dots grow 6 -> 9px;
+  // the running ring scales as a whole (transform, out of layout flow) so
+  // its internal arc spinner keeps its proportions.
+  parts.push(`
+[data-testid^="workspace-status-indicator"]:not([data-testid$="running"]) > div {
+  width: 9px !important;
+  height: 9px !important;
+}
+[data-testid="workspace-status-indicator-running"] [data-testid="status-ring"] {
+  transform: scale(1.18) !important;
+}`);
+
   // Spinners: crisp pixel edges and segmented strokes, the tactical look.
   parts.push(`
 #${COGMIND_IDS.spinner} svg { shape-rendering: crispEdges; }
