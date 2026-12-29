@@ -158,9 +158,10 @@ function ProjectGroup({
   const projectKey = group.key === "__noproject" ? null : group.key;
   // One zone serves two payload kinds: a session dropped anywhere here moves into the section;
   // a project dropped here reorders relative to this project (before/after by pointer half).
+  const [headerHeight, setHeaderHeight] = useState(0);
   const info = useMemo<DropTargetInfo>(
-    () => ({ ...sectionInfo, kind: projectKey ? "project" : sectionInfo.kind, projectKey: projectKey ?? undefined, projectSiblings }),
-    [sectionInfo, projectKey, projectSiblings],
+    () => ({ ...sectionInfo, kind: projectKey ? "project" : sectionInfo.kind, projectKey: projectKey ?? undefined, projectSiblings, headerHeight }),
+    [sectionInfo, projectKey, projectSiblings, headerHeight],
   );
   const indicatorFor = (kind: "workspace" | "project"): DropIndicator => {
     const drag = controller.drag;
@@ -180,17 +181,19 @@ function ProjectGroup({
       {group.key === "__noproject" ? (
         <Heading title="No project" view={view} />
       ) : (
-        <ProjectGroupHeading
-          projectKey={group.key}
-          title={group.title}
-          view={view}
-          sorting={sorting}
-          collapsed={collapsed}
-          onToggle={() => onToggleProject(group.key)}
-          onSort={openSortMenu(group.key)}
-          controller={controller}
-          dragPayload={projectPayload}
-        />
+        <View onLayout={(event) => setHeaderHeight(Math.round(event.nativeEvent.layout.height))}>
+          <ProjectGroupHeading
+            projectKey={group.key}
+            title={group.title}
+            view={view}
+            sorting={sorting}
+            collapsed={collapsed}
+            onToggle={() => onToggleProject(group.key)}
+            onSort={openSortMenu(group.key)}
+            controller={controller}
+            dragPayload={projectPayload}
+          />
+        </View>
       )}
       {/* Sessions stay mounted while collapsed so the height animates instead of snapping. */}
       <Collapsible collapsed={collapsed}>
@@ -426,35 +429,79 @@ function UnsectionedBlock({
   );
 }
 
+/** Live index: project key -> refs of its (non-pinned) workspaces. One row per workspace. */
+function ProjectIndex({
+  children,
+}: {
+  children: (index: ReadonlyMap<string, readonly WorkspaceRef[]>) => ReactNode;
+}) {
+  const [index, setIndex] = useState<Map<string, readonly WorkspaceRef[]>>(new Map());
+  const all = useWorkspaces({ where: (item) => !item.pinnedAt });
+  const report = useCallback((projectKey: string, reference: WorkspaceRef, present: boolean) => {
+    setIndex((prev) => {
+      const list = prev.get(projectKey) ?? [];
+      const next = present ? (list.some((r) => r.key === reference.key) ? list : [...list, reference]) : list.filter((r) => r.key !== reference.key);
+      if (next === list) return prev;
+      const map = new Map(prev);
+      if (next.length === 0) map.delete(projectKey);
+      else map.set(projectKey, next);
+      return map;
+    });
+  }, []);
+  return (
+    <>
+      {all.map((reference) => (
+        <ProjectIndexRow key={reference.key} reference={reference} report={report} />
+      ))}
+      {children(index)}
+    </>
+  );
+}
+
+function ProjectIndexRow({
+  reference,
+  report,
+}: {
+  reference: WorkspaceRef;
+  report(projectKey: string, reference: WorkspaceRef, present: boolean): void;
+}) {
+  const workspace = useWorkspace(reference);
+  const projectKey = workspace?.project?.key ?? null;
+  useEffect(() => {
+    if (projectKey) report(projectKey, reference, true);
+    return () => {
+      if (projectKey) report(projectKey, reference, false);
+    };
+  }, [projectKey, reference, report]);
+  return null;
+}
+
 /**
- * Resolves the sessions of the project currently being dragged (one snapshot-filtered query) and
- * moves them all on drop. The view only handles the ordering part.
+ * Moves a dragged project's sessions on drop. Members are looked up in the live ProjectIndex at
+ * drop time through a ref the view keeps, so no snapshot timing is involved.
  */
 function ProjectMembers({
-  controller,
+  index,
   onDrop,
   register,
 }: {
-  controller: ReturnType<typeof useDragController>;
+  index: ReadonlyMap<string, readonly WorkspaceRef[]>;
   onDrop(payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }): void;
   register(fn: ((payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => void) | null): void;
 }) {
   const paseo = usePaseo();
-  const drag = controller.drag;
-  const projectKey = drag?.active && drag.payload.kind === "project" ? drag.payload.projectKey : null;
-  const members = useWorkspaces({
-    where: (item) => projectKey !== null && !item.pinnedAt && item.project?.key === projectKey,
-  });
+  const indexRef = useRef(index);
+  indexRef.current = index;
   useEffect(() => {
     register((payload, target) => {
       const sectionId = target.info.sectionId ?? null;
-      for (const reference of members) {
+      for (const reference of indexRef.current.get(payload.projectKey) ?? []) {
         void paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: sectionId });
       }
       onDrop(payload, target);
     });
     return () => register(null);
-  }, [members, onDrop, register, paseo]);
+  }, [onDrop, register, paseo]);
   return null;
 }
 
@@ -562,7 +609,10 @@ function AutoFileRow({
   useEffect(() => {
     if (!workspace) return;
     if (workspace.metadata[SECTION_METADATA_KEY] !== undefined) return;
-    decide(workspace.project?.key ?? `__noproject:${reference.key}`);
+    // A workspace created via "+" can briefly exist before its project is attached. Do not
+    // decide yet: wait until the project is known, otherwise the session is filed as "outside".
+    if (!workspace.project) return;
+    decide(workspace.project.key);
   }, [workspace, decide, reference.key]);
   return null;
 }
@@ -651,6 +701,14 @@ export function createSectionsView(openSettings: (id: string) => void) {
   // A project moves as a unit: every session of that project gets the target section, and the
   // project's rank in its destination container is set relative to the target project.
   const projectOrder: readonly string[] = settings.status === "ready" ? settings.values.projectOrder ?? [] : [];
+  // Stable identity: ProjectMembers registers through it in an effect, and a fresh inline closure
+  // every render would make that effect unregister the handler right when a drag re-renders.
+  const registerProjectDrop = useCallback(
+    (fn: ((payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => void) | null) => {
+      handleProjectDropRef.current = fn;
+    },
+    [],
+  );
   const handleProjectDropRef = useRef<((payload: { kind: "project"; projectKey: string }, target: { info: DropTargetInfo; half: "before" | "after" }) => void) | null>(null);
   // Ordering part of a project drop (the move is done by <ProjectMembers>). The stored order
   // is the FULL order of the destination container: projects missing from it sort last, so a
@@ -814,7 +872,11 @@ export function createSectionsView(openSettings: (id: string) => void) {
         }}
         scrollEventThrottle={100}
       >
-        <ProjectMembers controller={controller} onDrop={orderProjectDrop} register={(fn) => { handleProjectDropRef.current = fn; }} />
+        <ProjectIndex>
+          {(projectIndex) => (
+            <ProjectMembers index={projectIndex} onDrop={orderProjectDrop} register={registerProjectDrop} />
+          )}
+        </ProjectIndex>
         <SectionProjectMap references={sectionedRefs} sectionOrder={sections.map((section) => section.id)}>
           {(knownSections) => (
             <AutoFiler sectionIds={sections.map((section) => section.id)} knownSections={knownSections} />

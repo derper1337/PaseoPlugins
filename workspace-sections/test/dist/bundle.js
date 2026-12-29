@@ -55946,7 +55946,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         if (zone.priority < bestPriority || zone.priority === bestPriority && distance < bestDistance) {
           bestPriority = zone.priority;
           bestDistance = distance;
-          best = { key, half: pointer < rect.y + rect.h / 2 ? "before" : "after" };
+          const split = zone.getInfo().kind === "project" && zone.getInfo().headerHeight ? rect.y + Math.min(zone.getInfo().headerHeight, rect.h) / 2 : rect.y + rect.h / 2;
+          best = { key, half: pointer < split ? "before" : "after" };
         }
       }
       return best;
@@ -57030,9 +57031,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const collapsed = collapsedProjects.includes(group.key);
     const areaKey = `${zonePrefix}:area:${group.key}`;
     const projectKey = group.key === "__noproject" ? null : group.key;
+    const [headerHeight, setHeaderHeight] = (0, import_react37.useState)(0);
     const info = (0, import_react37.useMemo)(
-      () => ({ ...sectionInfo, kind: projectKey ? "project" : sectionInfo.kind, projectKey: projectKey ?? void 0, projectSiblings }),
-      [sectionInfo, projectKey, projectSiblings]
+      () => ({ ...sectionInfo, kind: projectKey ? "project" : sectionInfo.kind, projectKey: projectKey ?? void 0, projectSiblings, headerHeight }),
+      [sectionInfo, projectKey, projectSiblings, headerHeight]
     );
     const indicatorFor = (kind) => {
       const drag = controller.drag;
@@ -57048,7 +57050,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       [projectKey, group.title]
     );
     const content = /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(View, { children: [
-      group.key === "__noproject" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "No project", view }) : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
+      group.key === "__noproject" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Heading, { title: "No project", view }) : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { onLayout: (event2) => setHeaderHeight(Math.round(event2.nativeEvent.layout.height)), children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
         ProjectGroupHeading,
         {
           projectKey: group.key,
@@ -57061,7 +57063,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           controller,
           dragPayload: projectPayload
         }
-      ),
+      ) }),
       /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Collapsible, { collapsed, children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
         Rows,
         {
@@ -57243,27 +57245,59 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       group.key
     )) });
   }
+  function ProjectIndex({
+    children
+  }) {
+    const [index, setIndex] = (0, import_react37.useState)(/* @__PURE__ */ new Map());
+    const all = useWorkspaces({ where: (item) => !item.pinnedAt });
+    const report = (0, import_react37.useCallback)((projectKey, reference, present) => {
+      setIndex((prev) => {
+        const list = prev.get(projectKey) ?? [];
+        const next = present ? list.some((r) => r.key === reference.key) ? list : [...list, reference] : list.filter((r) => r.key !== reference.key);
+        if (next === list) return prev;
+        const map2 = new Map(prev);
+        if (next.length === 0) map2.delete(projectKey);
+        else map2.set(projectKey, next);
+        return map2;
+      });
+    }, []);
+    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(import_jsx_runtime26.Fragment, { children: [
+      all.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(ProjectIndexRow, { reference, report }, reference.key)),
+      children(index)
+    ] });
+  }
+  function ProjectIndexRow({
+    reference,
+    report
+  }) {
+    const workspace = useWorkspace(reference);
+    const projectKey = workspace?.project?.key ?? null;
+    (0, import_react37.useEffect)(() => {
+      if (projectKey) report(projectKey, reference, true);
+      return () => {
+        if (projectKey) report(projectKey, reference, false);
+      };
+    }, [projectKey, reference, report]);
+    return null;
+  }
   function ProjectMembers({
-    controller,
+    index,
     onDrop,
     register
   }) {
     const paseo = usePaseo();
-    const drag = controller.drag;
-    const projectKey = drag?.active && drag.payload.kind === "project" ? drag.payload.projectKey : null;
-    const members2 = useWorkspaces({
-      where: (item) => projectKey !== null && !item.pinnedAt && item.project?.key === projectKey
-    });
+    const indexRef = (0, import_react37.useRef)(index);
+    indexRef.current = index;
     (0, import_react37.useEffect)(() => {
       register((payload, target) => {
         const sectionId = target.info.sectionId ?? null;
-        for (const reference of members2) {
+        for (const reference of indexRef.current.get(payload.projectKey) ?? []) {
           void paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: sectionId });
         }
         onDrop(payload, target);
       });
       return () => register(null);
-    }, [members2, onDrop, register, paseo]);
+    }, [onDrop, register, paseo]);
     return null;
   }
   function SectionProjectMap({
@@ -57339,7 +57373,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (0, import_react37.useEffect)(() => {
       if (!workspace) return;
       if (workspace.metadata[SECTION_METADATA_KEY] !== void 0) return;
-      decide(workspace.project?.key ?? `__noproject:${reference.key}`);
+      if (!workspace.project) return;
+      decide(workspace.project.key);
     }, [workspace, decide, reference.key]);
     return null;
   }
@@ -57417,20 +57452,36 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         [settings]
       );
       const projectOrder = settings.status === "ready" ? settings.values.projectOrder ?? [] : [];
+      const registerProjectDrop = (0, import_react37.useCallback)(
+        (fn) => {
+          handleProjectDropRef.current = fn;
+        },
+        []
+      );
       const handleProjectDropRef = (0, import_react37.useRef)(null);
       const orderProjectDrop = (0, import_react37.useCallback)(
         (payload, target) => {
           if (settings.status !== "ready") return;
-          const sectionId = target.info.sectionId ?? null;
           const targetKey = target.info.projectKey ?? null;
           if (!targetKey || targetKey === payload.projectKey) return;
-          const destination = sectionId ? `section:${sectionId}` : "top";
-          const mine = `${destination}|${payload.projectKey}`;
-          const at = projectOrder.indexOf(`${destination}|${targetKey}`);
-          const without = projectOrder.filter((key) => key !== mine);
-          const insertAt = at === -1 ? without.length : at + (target.half === "after" ? 1 : 0);
-          without.splice(insertAt, 0, mine);
-          void settings.save({ ...settings.values, projectOrder: without }, settings.revision);
+          const sectionId = target.info.sectionId ?? null;
+          const prefix = `${sectionId ? `section:${sectionId}` : "top"}|`;
+          const siblings = target.info.projectSiblings ?? [];
+          const stored = projectOrder.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+          const effective = [...siblings].sort((a, b) => {
+            const ia = stored.indexOf(a);
+            const ib = stored.indexOf(b);
+            return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
+          });
+          const without = effective.filter((key) => key !== payload.projectKey);
+          const at = without.indexOf(targetKey);
+          if (at === -1) return;
+          without.splice(at + (target.half === "after" ? 1 : 0), 0, payload.projectKey);
+          const others = projectOrder.filter((key) => !key.startsWith(prefix));
+          void settings.save(
+            { ...settings.values, projectOrder: [...others, ...without.map((key) => prefix + key)] },
+            settings.revision
+          );
         },
         [settings, projectOrder]
       );
@@ -57544,9 +57595,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             },
             scrollEventThrottle: 100,
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(ProjectMembers, { controller, onDrop: orderProjectDrop, register: (fn) => {
-                handleProjectDropRef.current = fn;
-              } }),
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(ProjectIndex, { children: (projectIndex) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(ProjectMembers, { index: projectIndex, onDrop: orderProjectDrop, register: registerProjectDrop }) }),
               /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(SectionProjectMap, { references: sectionedRefs, sectionOrder: sections.map((section) => section.id), children: (knownSections) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(AutoFiler, { sectionIds: sections.map((section) => section.id), knownSections }) }),
               /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 UnsectionedBlock,

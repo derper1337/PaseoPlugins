@@ -22,6 +22,9 @@ export interface DropTargetInfo {
   projectKey?: string;
   /** For "project": project keys of the same container, in displayed order. */
   projectSiblings?: readonly string[];
+  /** For "project": height of the header row inside the zone. before/after is decided against it,
+   *  not against the whole (tall) project block, so "drop below the header" means "after". */
+  headerHeight?: number;
 }
 
 export interface ActiveDrop {
@@ -164,7 +167,10 @@ export function useDragController(onDrop: DropDropHandler): DragController {
       if (zone.priority < bestPriority || (zone.priority === bestPriority && distance < bestDistance)) {
         bestPriority = zone.priority;
         bestDistance = distance;
-        best = { key, half: pointer < rect.y + rect.h / 2 ? "before" : "after" };
+        const split = zone.getInfo().kind === "project" && zone.getInfo().headerHeight
+          ? rect.y + Math.min(zone.getInfo().headerHeight!, rect.h) / 2
+          : rect.y + rect.h / 2;
+        best = { key, half: pointer < split ? "before" : "after" };
       }
     }
     return best;
