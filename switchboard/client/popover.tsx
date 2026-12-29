@@ -44,7 +44,6 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
   const [disabled, setDisabled] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   // Первичная загрузка конфига демона: группы + per-tool политика провайдера.
   useEffect(() => {
@@ -90,31 +89,31 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
     return () => onStatsRef.current?.(statsRef.current);
   }, []);
 
+  // Оптимистичный апдейт без глобального лока: зависший/упавший RPC (рестарт
+  // plugin-процесса и т.п.) не имеет права «замораживать» тоглы через disabled.
+  // При ошибке — откат к прежнему значению, чтобы UI не врал.
   async function patchGroups(next: Record<string, boolean>) {
+    const prev = groups;
     setGroups(next);
-    setBusy(true);
     try {
       const full: Record<string, boolean> = {};
       for (const g of GROUPS) full[g.id] = next[g.id] ?? true;
       await (paseo as any).config?.patch?.({ tools: { groups: full } });
     } catch {
-      // тост об ошибке покажет хост при следующем чтении
-    } finally {
-      setBusy(false);
+      setGroups(prev);
     }
   }
 
   async function toggleTool(name: string) {
-    const next = disabled.includes(name) ? disabled.filter((n) => n !== name) : [...disabled, name];
+    const prev = disabled;
+    const next = prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name];
     setDisabled(next);
-    setBusy(true);
     try {
       await (paseo as any).config?.patch?.({
         providers: { [PROVIDER_ID]: { paseoTools: { enabled: true, disabledTools: next } } },
       });
     } catch {
-    } finally {
-      setBusy(false);
+      setDisabled(prev);
     }
   }
 
@@ -183,7 +182,7 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                 <Text style={{ color: "#7ee2a8", fontSize: 11, marginRight: 10 }}>
                   −{g.tok.toLocaleString("ru-RU")}
                 </Text>
-                <Toggle on={loaded && on} disabled={!loaded || busy} onChange={(v) => patchGroups({ ...groups, [g.id]: v })} />
+                <Toggle on={loaded && on} disabled={!loaded} onChange={(v) => patchGroups({ ...groups, [g.id]: v })} />
               </View>
             );
           })}
@@ -223,7 +222,7 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                     </Text>
                   </View>
                   <Text style={{ color: muted, fontSize: 10.5 }}>{t.tok} tok</Text>
-                  <Toggle on={on} disabled={!gOn || busy} size="sm" onChange={() => toggleTool(t.name)} />
+                  <Toggle on={on} disabled={!gOn} size="sm" onChange={() => toggleTool(t.name)} />
                 </View>
               );
             })}
