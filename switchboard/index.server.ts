@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { mcpHealthRpc, statsRpc } from "./shared/rpc";
+import { mcpHealthRpc, statsRpc, diagRpc } from "./shared/rpc";
 import { switchboardSettings } from "./shared/settings";
 import { FIXED_TOKENS, GROUPS, PROVIDER_ID, TOOLS } from "./shared/catalog";
 import { probeServers } from "./server/probe";
@@ -24,6 +24,12 @@ export default function contribute(server: PluginServerContext) {
         byId.get(s.id) ?? { id: s.id, status: "unknown" as const, tools: null, error: null },
       ),
     };
+  });
+
+  // Диагностика с клиента (прессы тоглов, результаты патчей) — в stdout/daemon.log.
+  server.handle(diagRpc, (input) => {
+    console.log("[switchboard:diag]", input.event, input.detail ?? "");
+    return { ok: true };
   });
 
   // Сводка для чипа/поповера: daemon config + settings документа.

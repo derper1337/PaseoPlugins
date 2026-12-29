@@ -4,7 +4,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import type { McpHealthItem } from "../shared/rpc";
 import { FIXED_TOKENS, GROUPS, PROVIDER_ID, TOOLS } from "../shared/catalog";
-import { mcpHealthRpc, statsRpc } from "../shared/rpc";
+import { diagRpc, mcpHealthRpc, statsRpc } from "../shared/rpc";
 import { switchboardSettings } from "../shared/settings";
 import { Toggle } from "./toggle";
 
@@ -22,6 +22,14 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
   const settings = useSettings(switchboardSettings);
   const mcpHealth = useRpc(mcpHealthRpc);
   const getStats = useRpc(statsRpc);
+  const report = useRpc(diagRpc);
+  /** Fire-and-forget диагностика в daemon.log — не должна влиять на UI. */
+  const diag = useCallback(
+    (event: string, detail?: string) => {
+      void report({ event, detail }).catch(() => {});
+    },
+    [report],
+  );
   const [healthItems, setHealthItems] = useState<McpHealthItem[]>([]);
   const [probing, setProbing] = useState(false);
   const refreshHealth = useCallback(async () => {
@@ -52,15 +60,18 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
         const s = await getStats({});
         setGroups(s.groups);
         setDisabled(s.disabled);
-      } catch {
+        diag("stats-ok", `groups=${JSON.stringify(s.groups)}`);
+      } catch (e) {
         const g: Record<string, boolean> = {};
         for (const grp of GROUPS) g[grp.id] = true;
         setGroups(g);
+        diag("stats-fail", String(e));
       } finally {
         setLoaded(true);
       }
     })();
-  }, [paseo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const servers = settings.status === "ready" ? settings.values.servers : [];
   const healthById = new Map(healthItems.map((i) => [i.id, i]));
@@ -91,36 +102,49 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
 
   // Оптимистичный апдейт без глобального лока: зависший/упавший RPC (рестарт
   // plugin-процесса и т.п.) не имеет права «замораживать» тоглы через disabled.
-  // При ошибке — откат к прежнему значению, чтобы UI не врал.
-  async function patchGroups(next: Record<string, boolean>) {
-    const prev = groups;
+  // НО: и отката при ошибке тоже нет — мгновенный реверс выглядит для
+  // пользователя как мёртвый тогл. Ошибка уходит в diag (daemon.log), состояние
+  // синхронизируется при следующем открытии поповера.
+  async function patchGroups(next: Record<string, boolean>, id: string) {
     setGroups(next);
     try {
       const full: Record<string, boolean> = {};
       for (const g of GROUPS) full[g.id] = next[g.id] ?? true;
-      await (paseo as any).config?.patch?.({ tools: { groups: full } });
-    } catch {
-      setGroups(prev);
+      const res = await (paseo as any).config?.patch?.({ tools: { groups: full } });
+      // Авторитетное состояние из ответа демона — лечит любой дрейф/отказ.
+      const got = res?.config?.tools?.groups;
+      if (got && typeof got === "object") setGroups({ ...next, ...got });
+      diag("patch-groups-ok", `${id} → ${JSON.stringify(next)}`);
+    } catch (e) {
+      diag("patch-groups-fail", `${id}: ${String(e)}`);
     }
   }
 
   async function toggleTool(name: string) {
-    const prev = disabled;
-    const next = prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name];
+    const next = disabled.includes(name) ? disabled.filter((n) => n !== name) : [...disabled, name];
     setDisabled(next);
     try {
-      await (paseo as any).config?.patch?.({
+      const res = await (paseo as any).config?.patch?.({
         providers: { [PROVIDER_ID]: { paseoTools: { enabled: true, disabledTools: next } } },
       });
-    } catch {
-      setDisabled(prev);
+      const got = res?.config?.providers?.[PROVIDER_ID]?.paseoTools?.disabledTools;
+      if (Array.isArray(got)) setDisabled(got);
+      diag("patch-tool-ok", name);
+    } catch (e) {
+      diag("patch-tool-fail", `${name}: ${String(e)}`);
     }
   }
 
   async function toggleServer(id: string) {
+    diag("press-server", `${id} (settings=${settings.status})`);
     if (settings.status !== "ready") return;
     const next = settings.values.servers.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
-    await settings.save({ ...settings.values, servers: next }, settings.revision);
+    try {
+      await settings.save({ ...settings.values, servers: next }, settings.revision);
+      diag("patch-server-ok", id);
+    } catch (e) {
+      diag("patch-server-fail", `${id}: ${String(e)}`);
+    }
     void refreshHealth();
   }
 
@@ -147,11 +171,14 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
           ] as const
         ).map(([id, name]) => {
           const on = tab === id;
-          return (
-            <Pressable
-              key={id}
-              onPress={() => setTab(id)}
-              style={{
+            return (
+              <Pressable
+                key={id}
+                onPress={() => {
+                  diag("press-tab", id);
+                  setTab(id);
+                }}
+                style={{
                 flex: 1,
                 alignItems: "center",
                 paddingVertical: 7,
@@ -163,8 +190,8 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
             >
               <Text style={{ color: on ? fg : muted, fontSize: 12.5, fontWeight: "600" }}>{name}</Text>
             </Pressable>
-          );
-        })}
+            );
+          })}
       </View>
 
       {tab === "tools" ? (
@@ -182,7 +209,14 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                 <Text style={{ color: "#7ee2a8", fontSize: 11, marginRight: 10 }}>
                   −{g.tok.toLocaleString("ru-RU")}
                 </Text>
-                <Toggle on={loaded && on} disabled={!loaded} onChange={(v) => patchGroups({ ...groups, [g.id]: v })} />
+                <Toggle
+                  on={loaded && on}
+                  disabled={!loaded}
+                  onChange={(v) => {
+                    diag("press-group", `${g.id} → ${v} (loaded=${loaded})`);
+                    void patchGroups({ ...groups, [g.id]: v }, g.id);
+                  }}
+                />
               </View>
             );
           })}
@@ -222,7 +256,15 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                     </Text>
                   </View>
                   <Text style={{ color: muted, fontSize: 10.5 }}>{t.tok} tok</Text>
-                  <Toggle on={on} disabled={!gOn} size="sm" onChange={() => toggleTool(t.name)} />
+                  <Toggle
+                    on={on}
+                    disabled={!gOn}
+                    size="sm"
+                    onChange={() => {
+                      diag("press-tool", `${t.name} (gOn=${gOn})`);
+                      void toggleTool(t.name);
+                    }}
+                  />
                 </View>
               );
             })}

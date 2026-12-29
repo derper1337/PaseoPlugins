@@ -36,3 +36,14 @@ export const statsRpc = defineRpc({
   }),
 });
 export type SwitchboardStatsData = z.infer<typeof statsRpc.output>;
+
+/**
+ * Диагностика с клиента: события пишутся сервером в stdout (daemon.log).
+ * Нужно для разбора «мёртвых» тоглов в клиенте пользователя: видно, доходят ли
+ * прессы и чем заканчиваются патчи config/settings.
+ */
+export const diagRpc = defineRpc({
+  name: "switchboard.diag",
+  input: z.object({ event: z.string(), detail: z.string().optional() }),
+  output: z.object({ ok: z.boolean() }),
+});
