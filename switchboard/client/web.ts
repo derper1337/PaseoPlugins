@@ -38,6 +38,52 @@ export function measurePanelAnchor(anchorTestId: string): { x: number; y: number
 }
 
 /**
+ * Raw-DOM фолбэк для тоглов/вкладок панели: прямые pointer-слушатели на корне
+ * панели в обход RN-web responder-системы. Зачем: в некоторых клиентах (наблюдалось
+ * в Electron) прессы RN-web до содержимого DOM-портала не доходят, хотя вкладки
+ * и кнопки вне портала работают. Слушатель НЕ прерывает события — RN-web пресс
+ * при этом тоже срабатывает, дубли снимает дедуп по data-testid на стороне
+ * вызывающего (shouldHandlePress).
+ */
+export function useSwitchPointerFallback(
+  active: boolean,
+  rootTestId: string,
+  onSwitch: (testId: string) => void,
+): void {
+  useEffect(() => {
+    if (!active || Platform.OS !== "web") return;
+    const doc = (globalThis as any).document;
+    const root = doc?.querySelector?.(`[data-testid="${rootTestId}"]`);
+    if (!root?.addEventListener) return;
+    const switchFor = (t: unknown): any => {
+      const el = t as any;
+      if (!el?.closest) return null;
+      return el.closest('[role="switch"], [data-sw-fallback="true"]') ?? null;
+    };
+    let pressed: any = null;
+    const down = (e: Event) => {
+      pressed = switchFor(e.target);
+    };
+    const up = (e: Event) => {
+      const el = switchFor(e.target);
+      if (!el || el !== pressed) {
+        pressed = null;
+        return;
+      }
+      pressed = null;
+      const tid = el.getAttribute("data-testid");
+      if (tid) onSwitch(tid);
+    };
+    root.addEventListener("pointerdown", down, true);
+    root.addEventListener("pointerup", up, true);
+    return () => {
+      root.removeEventListener("pointerdown", down, true);
+      root.removeEventListener("pointerup", up, true);
+    };
+  }, [active, rootTestId, onSwitch]);
+}
+
+/**
  * Закрытие панели по событию СНАРУЖИ (клик мимо, Escape, resize окна).
  * Ключевое отличие от фуллскрин-подложки: слушатели НЕ прерывают событие —
  * клик мимо панели одновременно закрывает её и доходит до своей цели, поэтому

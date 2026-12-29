@@ -112,6 +112,7 @@ export function NewSessionSwitchboardItem(props: PluginNewWorkspaceItemProps) {
               <SwitchboardPopover
                 theme={theme}
                 layout={layout}
+                fallback
                 onStats={(s) => setCounts({ active: s.active, mcpOn: s.mcpOn })}
               />
             </View>

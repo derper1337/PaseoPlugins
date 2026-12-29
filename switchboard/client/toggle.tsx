@@ -6,8 +6,10 @@ export function Toggle(props: {
   onChange: (next: boolean) => void;
   disabled?: boolean;
   size?: "md" | "sm";
+  /** RN-web рендерит его как data-testid — по нему raw-DOM фолбэк различает тоглы. */
+  testID?: string;
 }) {
-  const { on, onChange, disabled, size = "md" } = props;
+  const { on, onChange, disabled, size = "md", testID } = props;
   const w = size === "sm" ? 30 : 38;
   const h = size === "sm" ? 17 : 21;
   const knob = h - 4;
@@ -16,6 +18,7 @@ export function Toggle(props: {
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
       disabled={disabled}
+      testID={testID}
       onPress={() => onChange(!on)}
       style={{
         width: w,

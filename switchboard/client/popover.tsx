@@ -1,5 +1,5 @@
 import { Pressable, Text, View, TextInput, ScrollView } from "react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import type { McpHealthItem } from "../shared/rpc";
@@ -7,6 +7,7 @@ import { FIXED_TOKENS, GROUPS, PROVIDER_ID, TOOLS } from "../shared/catalog";
 import { diagRpc, mcpHealthRpc, statsRpc } from "../shared/rpc";
 import { switchboardSettings } from "../shared/settings";
 import { Toggle } from "./toggle";
+import { useSwitchPointerFallback } from "./web";
 
 export type SwitchboardStats = { active: number; total: number; mcpOn: number; mcpTotal: number; after: number };
 
@@ -14,10 +15,12 @@ export type SwitchboardPopoverProps = {
   theme: PluginTheme;
   layout: { compact: boolean };
   onStats?: (s: SwitchboardStats) => void;
+  /** Включает raw-DOM фолбэк прессов (для DOM-портала на экране новой сессии). */
+  fallback?: boolean;
 };
 
 export function SwitchboardPopover(props: SwitchboardPopoverProps) {
-  const { theme, layout } = props;
+  const { theme, layout, fallback } = props;
   const paseo = usePaseo();
   const settings = useSettings(switchboardSettings);
   const mcpHealth = useRpc(mcpHealthRpc);
@@ -52,6 +55,38 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
   const [disabled, setDisabled] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [loaded, setLoaded] = useState(false);
+
+  // Свежий стейт для raw-DOM фолбэка: слушатель вешается один раз на монтирование
+  // панели, а маршрутизация должна видеть актуальные группы/списки.
+  const stateRef = useRef({ groups, disabled, settings, patchGroups, toggleTool, toggleServer });
+  stateRef.current = { groups, disabled, settings, patchGroups, toggleTool, toggleServer };
+  // Дедуп прессов: RN-web и raw-фолбэк могут сработать на один клик — обрабатываем первый.
+  const lastPressAt = useRef(new Map<string, number>());
+  const shouldHandle = useCallback((testId: string): boolean => {
+    const now = Date.now();
+    const last = lastPressAt.current.get(testId) ?? 0;
+    lastPressAt.current.set(testId, now);
+    return now - last >= 350;
+  }, []);
+  const handleRawPress = useCallback(
+    (testId: string) => {
+      if (!shouldHandle(testId)) return;
+      diag("raw-fallback", testId);
+      const s = stateRef.current;
+      if (testId.startsWith("sw-group-")) {
+        const id = testId.slice("sw-group-".length);
+        void s.patchGroups({ ...s.groups, [id]: !(s.groups[id] ?? true) }, id);
+      } else if (testId.startsWith("sw-tool-")) {
+        void s.toggleTool(testId.slice("sw-tool-".length));
+      } else if (testId.startsWith("sw-server-")) {
+        void s.toggleServer(testId.slice("sw-server-".length));
+      } else if (testId.startsWith("sw-tab-")) {
+        setTab(testId.slice("sw-tab-".length) as "tools" | "mcp");
+      }
+    },
+    [diag, shouldHandle],
+  );
+  useSwitchPointerFallback(fallback === true, "sw-panel-root", handleRawPress);
 
   // Первичная загрузка конфига демона: группы + per-tool политика провайдера.
   useEffect(() => {
@@ -161,7 +196,7 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
   );
 
   return (
-    <View style={{ width: 372, maxHeight: 432 }}>
+    <View testID="sw-panel-root" style={{ width: 372, maxHeight: 432 }}>
       {/* вкладки: Инструменты / MCP */}
       <View style={{ flexDirection: "row", gap: 6, padding: pad, paddingBottom: 6 }}>
         {(
@@ -174,7 +209,9 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
             return (
               <Pressable
                 key={id}
+                testID={`sw-tab-${id}`}
                 onPress={() => {
+                  if (!shouldHandle(`sw-tab-${id}`)) return;
                   diag("press-tab", id);
                   setTab(id);
                 }}
@@ -212,7 +249,9 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                 <Toggle
                   on={loaded && on}
                   disabled={!loaded}
+                  testID={loaded ? `sw-group-${g.id}` : undefined}
                   onChange={(v) => {
+                    if (!shouldHandle(`sw-group-${g.id}`)) return;
                     diag("press-group", `${g.id} → ${v} (loaded=${loaded})`);
                     void patchGroups({ ...groups, [g.id]: v }, g.id);
                   }}
@@ -260,7 +299,9 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                     on={on}
                     disabled={!gOn}
                     size="sm"
+                    testID={gOn ? `sw-tool-${t.name}` : undefined}
                     onChange={() => {
+                      if (!shouldHandle(`sw-tool-${t.name}`)) return;
                       diag("press-tool", `${t.name} (gOn=${gOn})`);
                       void toggleTool(t.name);
                     }}
@@ -305,7 +346,15 @@ export function SwitchboardPopover(props: SwitchboardPopoverProps) {
                     </Text>
                   </View>
                   <Text style={{ color: muted, fontSize: 10.5 }}>{toolsTxt}</Text>
-                  <Toggle on={s.enabled} disabled={settings.status !== "ready"} onChange={() => toggleServer(s.id)} />
+                  <Toggle
+                    on={s.enabled}
+                    disabled={settings.status !== "ready"}
+                    testID={settings.status === "ready" ? `sw-server-${s.id}` : undefined}
+                    onChange={() => {
+                      if (!shouldHandle(`sw-server-${s.id}`)) return;
+                      void toggleServer(s.id);
+                    }}
+                  />
                 </View>
               );
             })}
