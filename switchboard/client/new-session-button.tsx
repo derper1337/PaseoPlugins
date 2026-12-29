@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRpc, type PluginNewWorkspaceItemProps } from "@getpaseo/plugin/client";
 import { SwitchboardPopover } from "./popover";
 import { statsRpc } from "../shared/rpc";
-import { measurePanelAnchor, renderDomPortal, usePanelDismiss } from "./web";
+import { measurePanelAnchor, markPanelNoDrag, renderDomPortal, usePanelDismiss } from "./web";
 
 /** Жёлтый warn-акцент: выделяется на зелёном терминальном фоне Cogmind. */
 const YELLOW = "#d4d43a";
@@ -14,12 +14,16 @@ const PANEL_TEST_ID = "switchboard-panel";
 
 /**
  * Экран «Новое рабочее пространство»: warn-кнопка «Настроить инструменты».
- * Панель рендерится порталом в body — иначе stacking-контексты формы
- * перекрывают fixed-панель. Оверлей при этом полностью прозрачен для указателя
- * (pointerEvents: 'none'), интерактивна только сама панель: форма за поповером
- * не блокируется, тоглы не могут «съесть» чужие прессы. Закрытие — клик мимо
- * панели, Escape или повторный клик по кнопке (слушатели в web.ts не глотают
- * события). Панель прибита к кнопке, а не к магическим отступам от краёв окна.
+ * Панель рендерится порталом в слой оверлеев хоста (#overlay-root — там же,
+ * где нативные поповеры Paseo): stacking-контексты формы перекрывают
+ * fixed-панель, а в Electron контент прямо в body попадает под titlebar
+ * drag-region окна (клики съедает ОС, даблклик разворачивает окно).
+ * Плюс помечаем панель data-window-no-drag — хост гарантирует
+ * app-region: no-drag для всего поддерева.
+ * Оверлей прозрачен для указателя, интерактивна только панель: форма под
+ * поповером не блокируется. Закрытие — клик мимо панели, Escape или
+ * повторный клик по кнопке (слушатели в web.ts не глотают события).
+ * Панель прибита к кнопке, а не к магическим отступам от краёв окна.
  */
 export function NewSessionSwitchboardItem(props: PluginNewWorkspaceItemProps) {
   const { theme, layout } = props;
@@ -42,6 +46,11 @@ export function NewSessionSwitchboardItem(props: PluginNewWorkspaceItemProps) {
 
   // Считается в момент открытия — синхронно к первому рендеру портала, без мигания.
   const pos = useMemo(() => (open ? measurePanelAnchor(ANCHOR_TEST_ID) : null), [open]);
+
+  // После монтирования панели помечаем её no-drag (escape-hatch хоста).
+  useEffect(() => {
+    if (open) markPanelNoDrag(PANEL_TEST_ID);
+  }, [open]);
 
   return (
     <View>
@@ -77,45 +86,32 @@ export function NewSessionSwitchboardItem(props: PluginNewWorkspaceItemProps) {
       {open &&
         pos &&
         renderDomPortal(
-          // Прозрачный для указателя слой: клики проходят сквозь него к форме.
+          // Портал идёт в #overlay-root (pointer-events: none на корне слоя) —
+          // интерактивна только сама панель, форма под ней не блокируется.
           <View
+            testID={PANEL_TEST_ID}
             style={
               {
                 position: "fixed",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                zIndex: 9998,
-                pointerEvents: "none",
+                top: pos.y,
+                left: pos.x,
+                zIndex: 10,
+                pointerEvents: "auto",
+                backgroundColor: theme.colors.surface0 ?? "#141414",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.1)",
+                borderRadius: 16,
+                overflow: "hidden",
+                boxShadow: "0 20px 60px rgba(0,0,0,0.6)",
               } as any
             }
           >
-            <View
-              testID={PANEL_TEST_ID}
-              style={
-                {
-                  position: "fixed",
-                  top: pos.y,
-                  left: pos.x,
-                  zIndex: 9999,
-                  pointerEvents: "auto",
-                  backgroundColor: theme.colors.surface0 ?? "#141414",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.1)",
-                  borderRadius: 16,
-                  overflow: "hidden",
-                  boxShadow: "0 20px 60px rgba(0,0,0,0.6)",
-                } as any
-              }
-            >
-              <SwitchboardPopover
-                theme={theme}
-                layout={layout}
-                fallback
-                onStats={(s) => setCounts({ active: s.active, mcpOn: s.mcpOn })}
-              />
-            </View>
+            <SwitchboardPopover
+              theme={theme}
+              layout={layout}
+              fallback
+              onStats={(s) => setCounts({ active: s.active, mcpOn: s.mcpOn })}
+            />
           </View>,
         )}
     </View>

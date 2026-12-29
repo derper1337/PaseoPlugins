@@ -5,13 +5,32 @@ import type { ReactNode } from "react";
 
 /**
  * Единственное место плагина с DOM-доступом (правило хоста: DOM-код — только
- * в client/web.ts). Портал вырывает оверлей из stacking-контекстов формы,
- * иначе `position: fixed` + `zIndex` перекрываются соседями с `zIndex: 0`.
+ * в client/web.ts). Портал рендерится в слой оверлеев хоста `#overlay-root` —
+ * там же, где хост держит свои поповеры. Это критично в Electron: контент
+ * портала прямо в body может оказаться под titlebar drag-region окна
+ * (`-webkit-app-region: drag`) — мышь съедает ОС, тоглы не кликаются, а
+ * даблклик разворачивает окно. Внутри overlay-root действует правило хоста
+ * `app-region: no-drag !important` для интерактивных элементов, и z-порядок
+ * совпадает с нативными поповерами. Fallback — body, если слоя нет.
  * На не-web платформах возвращает null — вызывающий код обязан иметь fallback.
  */
 export function renderDomPortal(children: ReactNode): ReactNode {
   if (Platform.OS !== "web") return null;
-  return createPortal(children, (globalThis as any).document.body);
+  const doc = (globalThis as any).document;
+  const host = (doc?.getElementById?.("overlay-root") as any) ?? doc?.body;
+  return createPortal(children, host ?? doc.body);
+}
+
+/**
+ * Помечает панель атрибутом `data-window-no-drag` — escape-hatch хоста:
+ * `:is([data-window-no-drag], [data-window-no-drag] *) { app-region: no-drag !important }`.
+ * Гарантирует, что ни одна часть панели (включая некликабельные тексты и фон)
+ * не стала drag-зоной окна Electron, даже если панель пересекается с titlebar.
+ */
+export function markPanelNoDrag(panelTestId: string): void {
+  if (Platform.OS !== "web") return;
+  const doc = (globalThis as any).document;
+  doc?.querySelector?.(`[data-testid="${panelTestId}"]`)?.setAttribute?.("data-window-no-drag", "");
 }
 
 /** Оценка габаритов панели для клампа во вьюпорт (чуть больше реальных). */
