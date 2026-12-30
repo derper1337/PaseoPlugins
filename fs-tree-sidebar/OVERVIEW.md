@@ -18,6 +18,10 @@ and a Command Center row toggle the view too.
   `~/projects`, the active workspace's directory and its project root) plus a free-form path
   input. `ArrowUp` moves to the parent directory, and holding a folder row makes that folder the
   root. The chosen root persists per device (web clients).
+- **Hide dot-entries**: an eye toggle in the root bar hides hidden entries (names starting with
+  `.` — `.git`, `.cache`, `.bashrc`, …) at render time, so cached listings are reused and the
+  toggle is instant. The choice persists per device (web clients); directories that contain only
+  hidden entries then read as empty.
 - **Open any file**: pressing a file opens it in the active workspace's editor through Paseo's own
   file panel, which accepts absolute and `~/…` paths — files outside the workspace included.
   Without an active workspace the plugin says so instead of failing silently.
@@ -50,6 +54,6 @@ Settings → Appearance → Sidebar → View, press the folder-tree footer icon,
 
 - The tree lists and, through the context menu, can create, rename and delete entries anywhere
   the host user account can write — including recursive deletes of directory trees.
-- Entries the daemon considers its own state are not special-cased here: everything visible to the
-  host user account is listed, including dotfiles.
+- Entries the daemon considers its own state are not special-cased here: everything visible to
+  the host user account is listed, including dotfiles (which the eye toggle can hide).
 - On phones the same view is used; opening a file dismisses the sidebar so the file is visible.

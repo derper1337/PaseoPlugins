@@ -16,7 +16,7 @@ import {
   renameEntryRpc,
   type FsEntry,
 } from "../shared/rpc";
-import { loadSavedRoot, saveRoot } from "./persist";
+import { loadSavedHideHidden, loadSavedRoot, saveHideHidden, saveRoot } from "./persist";
 import { createViewSwitchChips } from "./switch-chips";
 import { ContextMenu, type MenuTarget } from "./context-menu";
 import {
@@ -52,6 +52,11 @@ interface TreeRow {
 
 const DEFAULT_ROOT = "~";
 const ROW_HEIGHT = 24;
+
+/** Dot-entries are the Unix notion of hidden files; filtering happens at render time only. */
+function isVisibleEntry(name: string, hideHidden: boolean): boolean {
+  return !hideHidden || !name.startsWith(".");
+}
 
 function toErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -116,6 +121,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
     const renameEntry = useRpc(renameEntryRpc);
 
     const [root, setRoot] = useState<string>(() => loadSavedRoot() ?? DEFAULT_ROOT);
+    const [hideHidden, setHideHidden] = useState<boolean>(() => loadSavedHideHidden() ?? false);
     const [rootResolved, setRootResolved] = useState<string | null>(null);
     const [rootListing, setRootListing] = useState<Listing>({ status: "loading" });
     const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -258,6 +264,14 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
           });
         });
     }, [list, root, rootTick]);
+
+    const toggleHidden = useCallback(() => {
+      setHideHidden((prev) => {
+        const next = !prev;
+        saveHideHidden(next);
+        return next;
+      });
+    }, []);
 
     const changeRoot = useCallback(
       (next: string, note?: string) => {
@@ -414,6 +428,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
 
       const walk = (entries: readonly FsEntry[], depth: number) => {
         for (const entry of entries) {
+          if (!isVisibleEntry(entry.name, hideHidden)) continue;
           if (entry.kind === "file") {
             result.push({
               key: entry.path,
@@ -442,7 +457,8 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             error: listing?.status === "ready" ? listing.error : null,
           });
           if (isOpen && listing?.status === "ready") {
-            if (listing.entries.length === 0 && !listing.error && !listing.truncated) {
+            const visible = listing.entries.filter((entry) => isVisibleEntry(entry.name, hideHidden));
+            if (visible.length === 0 && !listing.error && !listing.truncated) {
               result.push({
                 key: `empty:${entry.path}`,
                 path: entry.path,
@@ -456,7 +472,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
                 error: null,
               });
             }
-            walk(listing.entries, depth + 1);
+            walk(visible, depth + 1);
             if (listing.truncated) {
               result.push({
                 key: `truncated:${entry.path}`,
@@ -490,7 +506,10 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
       };
 
       if (rootExpanded && rootListing.status === "ready") {
-        if (rootListing.entries.length === 0 && !rootListing.error && !rootListing.truncated) {
+        const visibleRootEntries = rootListing.entries.filter((entry) =>
+          isVisibleEntry(entry.name, hideHidden),
+        );
+        if (visibleRootEntries.length === 0 && !rootListing.error && !rootListing.truncated) {
           result.push({
             key: "empty:root",
             path: rootPath,
@@ -504,7 +523,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             error: null,
           });
         }
-        walk(rootListing.entries, 1);
+        walk(visibleRootEntries, 1);
         if (rootListing.truncated) {
           result.push({
             key: "truncated:root",
@@ -535,7 +554,7 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
         }
       }
       return result;
-    }, [expanded, listings, root, rootListing, rootResolved]);
+    }, [expanded, hideHidden, listings, root, rootListing, rootResolved]);
 
     const colors = theme.colors;
     const fontSmall = theme.fontSize?.sm ?? 11;
@@ -722,6 +741,19 @@ export function createFilesView(sidebarView: PluginSidebarViewController) {
             style={{ padding: 4, borderRadius: 6 }}
           >
             <Icon name="ArrowUp" size={14} color={colors.foregroundMuted} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hideHidden ? "Show hidden files" : "Hide hidden files"}
+            onPress={toggleHidden}
+            hitSlop={4}
+            style={{ padding: 4, borderRadius: 6 }}
+          >
+            <Icon
+              name={hideHidden ? "EyeOff" : "Eye"}
+              size={14}
+              color={hideHidden ? (colors.accent ?? colors.foreground) : colors.foregroundMuted}
+            />
           </Pressable>
           <Pressable
             accessibilityRole="button"
