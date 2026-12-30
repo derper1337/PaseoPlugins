@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, View } from "react-native";
-import { Icon } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
 export const MARKER_SIZE = 12;
@@ -211,30 +210,79 @@ export function AttentionDot({ attention, theme, spacing }: { attention: Attenti
 
 export const TRIANGLE_SIZE = 14;
 
-/** Two concentric triangles handing brightness to each other: the project's "agents at work" chase. */
+/** Solid triangle drawn with the CSS border trick; the glyph is `width` wide and `height` tall, pointing up. */
+export function FilledTriangle({ color, width, height }: { color: string; width: number; height: number }) {
+  return (
+    <View
+      style={{
+        width: 0,
+        height: 0,
+        borderStyle: "solid",
+        borderLeftWidth: width / 2,
+        borderRightWidth: width / 2,
+        borderBottomWidth: height,
+        borderLeftColor: "transparent",
+        borderRightColor: "transparent",
+        borderBottomColor: color,
+      }}
+    />
+  );
+}
+
+const TRIANGLE_WIDTH = TRIANGLE_SIZE - 2;
+const TRIANGLE_HEIGHT = 10;
+
+/** A filled triangle in the session squares' own colours and animations; the caller rotates it. */
+function TriangleGlyph({ attention, theme }: { attention: Attention; theme: PluginTheme }) {
+  switch (attention) {
+    case "running":
+      return <ChaseTriangles color={RUNNING_COLOR} />;
+    case "finished":
+      return (
+        <Pulsing>
+          <FilledTriangle color={UNREAD_SUCCESS_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
+        </Pulsing>
+      );
+    case "problem":
+      return (
+        <Blinking>
+          <FilledTriangle color={theme.colors.statusDanger} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
+        </Blinking>
+      );
+    case "read-problem":
+      return <FilledTriangle color={READ_PROBLEM_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />;
+    default:
+      return <FilledTriangle color={READ_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />;
+  }
+}
+
+/** Two stacked filled triangles handing brightness between rim and core: the "agents at work" chase. */
 export function ChaseTriangles({ color, size = TRIANGLE_SIZE }: { color: string; size?: number }) {
   const phase = useLoop(
     (value) => Animated.loop(Animated.timing(value, { toValue: 2, duration: 1000, easing: Easing.linear, useNativeDriver: false })),
     1000,
   );
-  const outer = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
-  const inner = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+  const rim = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
+  const core = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+  const coreWidth = Math.round(TRIANGLE_WIDTH * 0.55);
+  const coreHeight = Math.round(TRIANGLE_HEIGHT * 0.55);
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Animated.View style={{ position: "absolute", opacity: outer }}>
-        <Icon name="Triangle" size={size} color={color} />
+      <Animated.View style={{ position: "absolute", opacity: rim }}>
+        <FilledTriangle color={color} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
       </Animated.View>
-      <Animated.View style={{ opacity: inner }}>
-        <Icon name="Triangle" size={Math.round(size * 0.57)} color={color} />
+      {/* Centred bounding boxes do not share a centroid: the core sits (H - h) / 6 lower to nest exactly. */}
+      <Animated.View style={{ opacity: core, transform: [{ translateY: (TRIANGLE_HEIGHT - coreHeight) / 6 }] }}>
+        <FilledTriangle color={color} width={coreWidth} height={coreHeight} />
       </Animated.View>
     </View>
   );
 }
 
 /**
- * The project's disclosure control and its status in one glyph: an outline triangle that points up
- * when the project is collapsed and down when expanded (animated), tinted and animated by state.
- * "Read" keeps the muted control colour — it must stay legible as the thing you click.
+ * The project's disclosure control and its status in one glyph: a filled triangle in the session
+ * squares' style that points up when the project is collapsed and down when expanded (animated),
+ * tinted and animated by state. The status stays visible while collapsed.
  */
 export function StatusTriangle({ attention, collapsed, theme }: { attention: Attention; collapsed: boolean; theme: PluginTheme }) {
   const rotation = useRef(new Animated.Value(collapsed ? 0 : 180)).current;
@@ -244,37 +292,12 @@ export function StatusTriangle({ attention, collapsed, theme }: { attention: Att
     return () => animation.stop();
   }, [collapsed, rotation]);
   const rotate = rotation.interpolate({ inputRange: [0, 180], outputRange: ["0deg", "180deg"] });
-  let glyph: ReactNode;
-  switch (attention) {
-    case "running":
-      glyph = <ChaseTriangles color={RUNNING_COLOR} />;
-      break;
-    case "finished":
-      glyph = (
-        <Pulsing>
-          <Icon name="Triangle" size={TRIANGLE_SIZE} color={UNREAD_SUCCESS_COLOR} />
-        </Pulsing>
-      );
-      break;
-    case "problem":
-      glyph = (
-        <Blinking>
-          <Icon name="Triangle" size={TRIANGLE_SIZE} color={theme.colors.statusDanger} />
-        </Blinking>
-      );
-      break;
-    case "read-problem":
-      glyph = <Icon name="Triangle" size={TRIANGLE_SIZE} color={READ_PROBLEM_COLOR} />;
-      break;
-    default:
-      glyph = <Icon name="Triangle" size={TRIANGLE_SIZE} color={theme.colors.foregroundMuted} />;
-  }
   return (
     <Animated.View
       style={{ width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] }}
       accessibilityLabel={ATTENTION_LABEL[attention]}
     >
-      {glyph}
+      <TriangleGlyph attention={attention} theme={theme} />
     </Animated.View>
   );
 }

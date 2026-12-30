@@ -204,6 +204,16 @@ await press(document.querySelector("#demo-running"));
 check("G.seq.back_to_running", (await pp()) === "Running", await pp());
 await press(document.querySelector("#demo-read"));
 check("G.seq.read_problem", (await pp()) === "Read, had an error", await pp());
+// The triangle is a solid glyph (CSS border triangle in the squares' colours), not an outline icon.
+{
+  const m = await waitFor(() => document.querySelector('button[aria-label^="Collapse CogmindTheme"] [aria-label="Running"]'));
+  const fills = [...m.querySelectorAll("div")].filter((d) => {
+    const w = parseFloat(d.style.borderBottomWidth);
+    return w > 0 && d.style.borderBottomColor && d.style.borderBottomColor !== "transparent" && d.style.width === "0px";
+  });
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`; };
+  check("G.filled.running", fills.length >= 2 && fills.every((d) => d.style.borderBottomColor === rgb("#4fa3ff")), fills.map((d) => `${d.style.borderBottomWidth} ${d.style.borderBottomColor}`));
+}
 // The triangle is the disclosure control: pressing the header collapses (aria-expanded=false, label "Expand"), pressing again restores.
 {
   const btn = () => [...document.querySelectorAll('button[aria-label^="Collapse CogmindTheme"], button[aria-label^="Expand CogmindTheme"]')][0];

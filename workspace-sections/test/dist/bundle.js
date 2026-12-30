@@ -56332,16 +56332,52 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
   }
   var TRIANGLE_SIZE = 14;
+  function FilledTriangle({ color, width, height }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      View,
+      {
+        style: {
+          width: 0,
+          height: 0,
+          borderStyle: "solid",
+          borderLeftWidth: width / 2,
+          borderRightWidth: width / 2,
+          borderBottomWidth: height,
+          borderLeftColor: "transparent",
+          borderRightColor: "transparent",
+          borderBottomColor: color
+        }
+      }
+    );
+  }
+  var TRIANGLE_WIDTH = TRIANGLE_SIZE - 2;
+  var TRIANGLE_HEIGHT = 10;
+  function TriangleGlyph({ attention, theme: theme2 }) {
+    switch (attention) {
+      case "running":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseTriangles, { color: RUNNING_COLOR });
+      case "finished":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulsing, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: UNREAD_SUCCESS_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) });
+      case "problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blinking, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: theme2.colors.statusDanger, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) });
+      case "read-problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: READ_PROBLEM_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT });
+      default:
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: READ_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT });
+    }
+  }
   function ChaseTriangles({ color, size = TRIANGLE_SIZE }) {
     const phase = useLoop(
       (value) => Animated_default2.loop(Animated_default2.timing(value, { toValue: 2, duration: 1e3, easing: Easing_default.linear, useNativeDriver: false })),
       1e3
     );
-    const outer = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
-    const inner = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+    const rim = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
+    const core = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+    const coreWidth = Math.round(TRIANGLE_WIDTH * 0.55);
+    const coreHeight = Math.round(TRIANGLE_HEIGHT * 0.55);
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(View, { style: { width: size, height: size, alignItems: "center", justifyContent: "center" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { position: "absolute", opacity: outer }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size, color }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity: inner }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: Math.round(size * 0.57), color }) })
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { position: "absolute", opacity: rim }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity: core, transform: [{ translateY: (TRIANGLE_HEIGHT - coreHeight) / 6 }] }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color, width: coreWidth, height: coreHeight }) })
     ] });
   }
   function StatusTriangle({ attention, collapsed, theme: theme2 }) {
@@ -56352,29 +56388,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       return () => animation.stop();
     }, [collapsed, rotation]);
     const rotate = rotation.interpolate({ inputRange: [0, 180], outputRange: ["0deg", "180deg"] });
-    let glyph;
-    switch (attention) {
-      case "running":
-        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseTriangles, { color: RUNNING_COLOR });
-        break;
-      case "finished":
-        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulsing, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: UNREAD_SUCCESS_COLOR }) });
-        break;
-      case "problem":
-        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blinking, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: theme2.colors.statusDanger }) });
-        break;
-      case "read-problem":
-        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: READ_PROBLEM_COLOR });
-        break;
-      default:
-        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: theme2.colors.foregroundMuted });
-    }
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       Animated_default2.View,
       {
         style: { width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] },
         accessibilityLabel: ATTENTION_LABEL[attention],
-        children: glyph
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(TriangleGlyph, { attention, theme: theme2 })
       }
     );
   }
