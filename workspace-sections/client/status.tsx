@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
@@ -125,12 +125,6 @@ const pulseLoop = (value: Animated.Value) =>
       Animated.timing(value, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
     ]),
   );
-/** Opacity wrapper for any glyph that should breathe like the unread-answer square. */
-function Pulsing({ children }: { children: ReactNode }) {
-  const opacity = useLoop(pulseLoop, 1800);
-  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
-}
-
 /** Hard blink: snaps between bright and dim, no easing. Never fully invisible, so a screenshot
  *  caught mid-blink (or a glance) still shows a red marker. Demands attention until the session is opened. */
 const blinkLoop = (value: Animated.Value) =>
@@ -140,12 +134,6 @@ const blinkLoop = (value: Animated.Value) =>
       Animated.timing(value, { toValue: 1, duration: 260, easing: Easing.step0, useNativeDriver: false }),
     ]),
   );
-/** Opacity wrapper for any glyph that should blink like the unread-problem square. */
-function Blinking({ children }: { children: ReactNode }) {
-  const opacity = useLoop(blinkLoop, 520);
-  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
-}
-
 /** Unread finished answer: a breathing square. */
 export function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
   const opacity = useLoop(pulseLoop, 1800);
@@ -232,57 +220,26 @@ export function FilledTriangle({ color, width, height }: { color: string; width:
 const TRIANGLE_WIDTH = TRIANGLE_SIZE - 2;
 const TRIANGLE_HEIGHT = 10;
 
-/** A filled triangle in the session squares' own colours and animations; the caller rotates it. */
-function TriangleGlyph({ attention, theme }: { attention: Attention; theme: PluginTheme }) {
+/** Triangle colour per state: the session squares' palette — bright for what awaits you, dim once read. */
+function triangleColor(attention: Attention, theme: PluginTheme): string {
   switch (attention) {
     case "running":
-      return <ChaseTriangles color={RUNNING_COLOR} />;
+      return RUNNING_COLOR;
     case "finished":
-      return (
-        <Pulsing>
-          <FilledTriangle color={UNREAD_SUCCESS_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
-        </Pulsing>
-      );
+      return UNREAD_SUCCESS_COLOR;
     case "problem":
-      return (
-        <Blinking>
-          <FilledTriangle color={theme.colors.statusDanger} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
-        </Blinking>
-      );
+      return theme.colors.statusDanger;
     case "read-problem":
-      return <FilledTriangle color={READ_PROBLEM_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />;
+      return READ_PROBLEM_COLOR;
     default:
-      return <FilledTriangle color={READ_COLOR} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />;
+      return READ_COLOR;
   }
 }
 
-/** Two stacked filled triangles handing brightness between rim and core: the "agents at work" chase. */
-export function ChaseTriangles({ color, size = TRIANGLE_SIZE }: { color: string; size?: number }) {
-  const phase = useLoop(
-    (value) => Animated.loop(Animated.timing(value, { toValue: 2, duration: 1000, easing: Easing.linear, useNativeDriver: false })),
-    1000,
-  );
-  const rim = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
-  const core = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
-  const coreWidth = Math.round(TRIANGLE_WIDTH * 0.55);
-  const coreHeight = Math.round(TRIANGLE_HEIGHT * 0.55);
-  return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Animated.View style={{ position: "absolute", opacity: rim }}>
-        <FilledTriangle color={color} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
-      </Animated.View>
-      {/* Centred bounding boxes do not share a centroid: the core sits (H - h) / 6 lower to nest exactly. */}
-      <Animated.View style={{ opacity: core, transform: [{ translateY: (TRIANGLE_HEIGHT - coreHeight) / 6 }] }}>
-        <FilledTriangle color={color} width={coreWidth} height={coreHeight} />
-      </Animated.View>
-    </View>
-  );
-}
-
 /**
- * The project's disclosure control and its status in one glyph: a filled triangle in the session
- * squares' style that points up when the project is collapsed and down when expanded (animated),
- * tinted and animated by state. The status stays visible while collapsed.
+ * The project's disclosure control and its status in one glyph: a solid triangle in the session
+ * squares' colours that points up when the project is collapsed and down when expanded (animated).
+ * Deliberately static — colour alone tells the state; motion stays with the session rows.
  */
 export function StatusTriangle({ attention, collapsed, theme }: { attention: Attention; collapsed: boolean; theme: PluginTheme }) {
   const rotation = useRef(new Animated.Value(collapsed ? 0 : 180)).current;
@@ -297,7 +254,7 @@ export function StatusTriangle({ attention, collapsed, theme }: { attention: Att
       style={{ width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] }}
       accessibilityLabel={ATTENTION_LABEL[attention]}
     >
-      <TriangleGlyph attention={attention} theme={theme} />
+      <FilledTriangle color={triangleColor(attention, theme)} width={TRIANGLE_WIDTH} height={TRIANGLE_HEIGHT} />
     </Animated.View>
   );
 }

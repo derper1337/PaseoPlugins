@@ -204,7 +204,7 @@ await press(document.querySelector("#demo-running"));
 check("G.seq.back_to_running", (await pp()) === "Running", await pp());
 await press(document.querySelector("#demo-read"));
 check("G.seq.read_problem", (await pp()) === "Read, had an error", await pp());
-// The triangle is a solid glyph (CSS border triangle in the squares' colours), not an outline icon.
+// The triangle is one solid glyph (CSS border triangle in the squares' colours): no outline icon, no animated layers.
 {
   const m = await waitFor(() => document.querySelector('button[aria-label^="Collapse CogmindTheme"] [aria-label="Running"]'));
   const fills = [...m.querySelectorAll("div")].filter((d) => {
@@ -212,7 +212,7 @@ check("G.seq.read_problem", (await pp()) === "Read, had an error", await pp());
     return w > 0 && d.style.borderBottomColor && d.style.borderBottomColor !== "transparent" && d.style.width === "0px";
   });
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`; };
-  check("G.filled.running", fills.length >= 2 && fills.every((d) => d.style.borderBottomColor === rgb("#4fa3ff")), fills.map((d) => `${d.style.borderBottomWidth} ${d.style.borderBottomColor}`));
+  check("G.filled.running", fills.length === 1 && fills[0].style.borderBottomColor === rgb("#4fa3ff"), fills.map((d) => `${d.style.borderBottomWidth} ${d.style.borderBottomColor}`));
 }
 // The triangle is the disclosure control: pressing the header collapses (aria-expanded=false, label "Expand"), pressing again restores.
 {

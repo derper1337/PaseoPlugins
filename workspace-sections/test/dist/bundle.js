@@ -56258,20 +56258,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       Animated_default2.timing(value, { toValue: 1, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false })
     ])
   );
-  function Pulsing({ children }) {
-    const opacity = useLoop(pulseLoop, 1800);
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity }, children });
-  }
   var blinkLoop = (value) => Animated_default2.loop(
     Animated_default2.sequence([
       Animated_default2.timing(value, { toValue: 0.3, duration: 260, easing: Easing_default.step0, useNativeDriver: false }),
       Animated_default2.timing(value, { toValue: 1, duration: 260, easing: Easing_default.step0, useNativeDriver: false })
     ])
   );
-  function Blinking({ children }) {
-    const opacity = useLoop(blinkLoop, 520);
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity }, children });
-  }
   function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
     const opacity = useLoop(pulseLoop, 1800);
     const inset = size / 6;
@@ -56352,33 +56344,19 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   }
   var TRIANGLE_WIDTH = TRIANGLE_SIZE - 2;
   var TRIANGLE_HEIGHT = 10;
-  function TriangleGlyph({ attention, theme: theme2 }) {
+  function triangleColor(attention, theme2) {
     switch (attention) {
       case "running":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseTriangles, { color: RUNNING_COLOR });
+        return RUNNING_COLOR;
       case "finished":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulsing, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: UNREAD_SUCCESS_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) });
+        return UNREAD_SUCCESS_COLOR;
       case "problem":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blinking, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: theme2.colors.statusDanger, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) });
+        return theme2.colors.statusDanger;
       case "read-problem":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: READ_PROBLEM_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT });
+        return READ_PROBLEM_COLOR;
       default:
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: READ_COLOR, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT });
+        return READ_COLOR;
     }
-  }
-  function ChaseTriangles({ color, size = TRIANGLE_SIZE }) {
-    const phase = useLoop(
-      (value) => Animated_default2.loop(Animated_default2.timing(value, { toValue: 2, duration: 1e3, easing: Easing_default.linear, useNativeDriver: false })),
-      1e3
-    );
-    const rim = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
-    const core = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
-    const coreWidth = Math.round(TRIANGLE_WIDTH * 0.55);
-    const coreHeight = Math.round(TRIANGLE_HEIGHT * 0.55);
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(View, { style: { width: size, height: size, alignItems: "center", justifyContent: "center" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { position: "absolute", opacity: rim }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color, width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity: core, transform: [{ translateY: (TRIANGLE_HEIGHT - coreHeight) / 6 }] }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color, width: coreWidth, height: coreHeight }) })
-    ] });
   }
   function StatusTriangle({ attention, collapsed, theme: theme2 }) {
     const rotation = (0, import_react33.useRef)(new Animated_default2.Value(collapsed ? 0 : 180)).current;
@@ -56393,7 +56371,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       {
         style: { width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] },
         accessibilityLabel: ATTENTION_LABEL[attention],
-        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(TriangleGlyph, { attention, theme: theme2 })
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FilledTriangle, { color: triangleColor(attention, theme2), width: TRIANGLE_WIDTH, height: TRIANGLE_HEIGHT })
       }
     );
   }
