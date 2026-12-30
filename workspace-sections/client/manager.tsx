@@ -3,10 +3,13 @@ import { useMutation } from "@tanstack/react-query";
 import { Pressable, Text, View } from "react-native";
 import {
   usePaseo,
+  useProject,
+  useProjects,
   useSettings,
   useWorkspace,
   useWorkspaces,
   type PluginScreenProps,
+  type ProjectRef,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
 import {
@@ -17,6 +20,7 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsSelect,
+  SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
 import { SECTION_METADATA_KEY, UNSORTED_KEY, type LayoutValues, type Section, layout } from "../shared/layout";
 
@@ -106,6 +110,26 @@ function SectionEditor({
   );
 }
 
+function ProjectVisibilityRow({
+  reference,
+  hidden,
+  onChange,
+}: {
+  reference: ProjectRef;
+  hidden: boolean;
+  onChange(hidden: boolean): void;
+}) {
+  const project = useProject(reference);
+  return (
+    <SettingsSwitch
+      label={project?.displayName ?? reference.id}
+      hint={hidden ? "Hidden in the sidebar" : undefined}
+      value={!hidden}
+      onValueChange={(value) => onChange(!value)}
+    />
+  );
+}
+
 function AssignRow({
   reference,
   options,
@@ -140,6 +164,7 @@ export function SectionsManagerScreen(view: PluginScreenProps) {
   const [icon, setIcon] = useState("");
 
   const references = useWorkspaces({ orderBy: "name" });
+  const projects = useProjects({ orderBy: "displayName" });
 
   const save = useCallback(
     (values: LayoutValues): boolean => {
@@ -163,6 +188,16 @@ export function SectionsManagerScreen(view: PluginScreenProps) {
       setIcon("");
     }
   }, [icon, save, settings, title]);
+
+  const hiddenProjects: readonly string[] = settings.status === "ready" ? settings.values.hiddenProjects ?? [] : [];
+  const setHidden = useCallback(
+    (projectKey: string, hidden: boolean) => {
+      if (settings.status !== "ready") return;
+      const next = hidden ? [...hiddenProjects, projectKey] : hiddenProjects.filter((key) => key !== projectKey);
+      void settings.save({ ...settings.values, hiddenProjects: next }, settings.revision);
+    },
+    [settings, hiddenProjects],
+  );
 
   const assign = useMutation({
     mutationFn: async ({ reference, to }: { reference: WorkspaceRef; to: string | null }) => {
@@ -268,6 +303,23 @@ export function SectionsManagerScreen(view: PluginScreenProps) {
           />
         </SettingsCard>
         {settings.saveError ? <Text style={mutedStyle}>{settings.saveError}</Text> : null}
+      </SettingsSection>
+
+      <SettingsSection title="Projects" info="Hidden projects stay in the sidebar data but are not listed. Turn one back on to restore it.">
+        <SettingsCard>
+          {projects.length === 0 ? (
+            <SettingsRow label="No projects" error={undefined} />
+          ) : (
+            projects.map((reference) => (
+              <ProjectVisibilityRow
+                key={reference.key}
+                reference={reference}
+                hidden={hiddenProjects.includes(reference.key)}
+                onChange={(hidden) => setHidden(reference.key, hidden)}
+              />
+            ))
+          )}
+        </SettingsCard>
       </SettingsSection>
 
       <SettingsSection

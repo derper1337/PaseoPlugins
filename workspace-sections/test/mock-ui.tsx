@@ -57,7 +57,7 @@ export const SettingsSection = ({ title, children }: any) => (
     {children}
   </View>
 );
-export const SettingsCard = ({ children }: any) => <View>{children}</View>;
+export const SettingsCard = ({ children, testID }: any) => <View data-testid={testID}>{children}</View>;
 export const SettingsRow = ({ label, children }: any) => (
   <View style={{ flexDirection: "row", gap: 8, padding: 6 }}>
     <Text style={{ color: "#ccc" }}>{label}</Text>
@@ -72,6 +72,19 @@ export function SettingsSelect(_props: any) {
 }
 export function SettingsAction(_props: any) {
   return null;
+}
+export function SettingsSwitch({ label, hint, value, onValueChange }: any) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 6 }}>
+      <View>
+        <Text style={{ color: "#ccc" }}>{label}</Text>
+        {hint ? <Text style={{ color: "#777", fontSize: 11 }}>{hint}</Text> : null}
+      </View>
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} onPress={() => onValueChange(!value)}>
+        <Text style={{ color: value ? "#3fbf6f" : "#666" }}>{value ? "ON" : "OFF"}</Text>
+      </Pressable>
+    </View>
+  );
 }
 export function ProviderIcon(_props: any) {
   return null;

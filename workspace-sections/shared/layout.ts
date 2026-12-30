@@ -2,7 +2,7 @@ import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
 /** Bumped on every user-visible iteration so the loaded bundle can be identified in the app. */
-export const BUILD = "v34";
+export const BUILD = "v35";
 
 /** Workspace metadata key that stores the assigned section id ("null" removes it). */
 export const SECTION_METADATA_KEY = "workspaceSection";
@@ -39,10 +39,15 @@ export const layout = defineSettings({
     sorting: z.record(z.string(), z.enum(["manual", "name", "last"])).default({}),
     /** Manual project order as "container|project" keys; projects absent keep display order. */
     projectOrder: z.array(z.string()).default([]),
+    /** Project keys hidden from the sidebar; restorable from the manage screen. */
+    hiddenProjects: z.array(z.string()).default([]),
   }),
   migrate(values, fromVersion) {
     const raw = (values ?? {}) as Record<string, unknown>;
     const next: Record<string, unknown> = { ...raw };
+    // Fields added after v2 ship with defaults; strip a malformed hiddenProjects so it cannot
+    // make the whole document invalid (that used to surface as "dividers disappeared").
+    if (next.hiddenProjects !== undefined && !Array.isArray(next.hiddenProjects)) delete next.hiddenProjects;
     if (fromVersion < 2) {
       // v1 stored either no sorting or a single mode string; both mean "manual for every project".
       if (typeof next.sorting === "string") {

@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { View, Text } from "react-native";
 import { createSectionsView } from "../client/view";
+import { SectionsManagerScreen } from "../client/manager";
 import { __addBareWorkspace, __getStore, __log, __setDemo, __subscribe } from "./mock-client";
 
 const theme = {
@@ -29,14 +30,6 @@ const navigation = {
   openProject: (r: any) => __log(`openProject ${r.id}`),
 };
 
-const viewProps: any = {
-  theme,
-  layout: { compact: false, platform: "web" },
-  active: { workspace: null, agent: null },
-  navigation,
-  dismiss: () => {},
-};
-
 function Log() {
   const store = useSyncExternalStore(__subscribe, __getStore, __getStore);
   return (
@@ -59,23 +52,43 @@ const queryClient = new QueryClient();
 const SectionsView = createSectionsView((id) => console.log("openSettings", id));
 (globalThis as any).__addBareWorkspace = __addBareWorkspace;
 
-createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={queryClient}>
-  <View style={{ flexDirection: "row", height: "100vh", backgroundColor: "#101010" }}>
-    <View style={{ width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }}>
-      <SectionsView {...viewProps} />
-    </View>
-    <View style={{ flex: 1, padding: 12 }}>
-      <Log />
-      <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }}>Demo: states of "Add collapsible workspace sidebar dividers"</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-        {(["running", "finished", "problem", "read-problem", "read"] as const).map((s) => (
-          <button key={s} id={`demo-${s}`} onClick={() => __setDemo(s)} style={{ padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>
-            {s}
-          </button>
-        ))}
+function App() {
+  const [screen, setScreen] = useState<"sidebar" | "manage">("sidebar");
+  const viewProps: any = {
+    theme,
+    layout: { compact: false, platform: "web" },
+    active: { workspace: null, agent: null },
+    navigation,
+    dismiss: () => {},
+    params: {},
+    host: { id: "local", label: "local (harness)" },
+    openScreen: () => {},
+  };
+  return (
+    <View style={{ flexDirection: "row", height: "100vh", backgroundColor: "#101010" }}>
+      <View style={{ width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }}>
+        <button id="toggle-screen" onClick={() => setScreen((s) => (s === "sidebar" ? "manage" : "sidebar"))} style={{ margin: 6, fontSize: 11 }}>
+          {screen === "sidebar" ? "→ Manage sections" : "→ Sidebar"}
+        </button>
+        {screen === "sidebar" ? <SectionsView {...viewProps} /> : <SectionsManagerScreen {...viewProps} />}
+      </View>
+      <View style={{ flex: 1, padding: 12 }}>
+        <Log />
+        <Text style={{ color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }}>Demo: states of "Add collapsible workspace sidebar dividers"</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {(["running", "finished", "problem", "read-problem", "read"] as const).map((s) => (
+            <button key={s} id={`demo-${s}`} onClick={() => __setDemo(s)} style={{ padding: "6px 10px", fontSize: 12, cursor: "pointer" }}>
+              {s}
+            </button>
+          ))}
+        </View>
       </View>
     </View>
-  </View>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={queryClient}>
+    <App />
   </QueryClientProvider>,
 );

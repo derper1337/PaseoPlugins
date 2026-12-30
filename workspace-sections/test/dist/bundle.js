@@ -20743,7 +20743,7 @@
   });
 
   // test/harness.tsx
-  var import_react38 = __toESM(require_react());
+  var import_react39 = __toESM(require_react());
 
   // node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js
   var React = __toESM(require_react(), 1);
@@ -23905,7 +23905,7 @@
   }
 
   // test/harness.tsx
-  var import_client3 = __toESM(require_client());
+  var import_client4 = __toESM(require_client());
 
   // node_modules/react-native-web/dist/exports/createElement/index.js
   var import_react2 = __toESM(require_react(), 1);
@@ -35895,6 +35895,7 @@
     collapsedProjects: [],
     sorting: {},
     projectOrder: [],
+    hiddenProjects: [],
     workspaces: workspaceSeeds.map((seed) => ({
       ref: ref("workspace", seed.id),
       hostId,
@@ -35959,6 +35960,7 @@
       collapsedProjects: [...store.collapsedProjects],
       sorting: store.sorting,
       projectOrder: [...store.projectOrder],
+      hiddenProjects: [...store.hiddenProjects],
       workspaces: [...store.workspaces],
       agents: [...store.agents],
       log: [...store.log]
@@ -35980,7 +35982,7 @@
     const snapshot = (0, import_react30.useSyncExternalStore)(subscribe, getSnapshot, getSnapshot);
     return {
       status: "ready",
-      values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting, projectOrder: snapshot.projectOrder },
+      values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting, projectOrder: snapshot.projectOrder, hiddenProjects: snapshot.hiddenProjects },
       revision: "r1",
       saving: false,
       saveError: null,
@@ -35991,6 +35993,7 @@
         store.collapsedProjects = values.collapsedProjects ?? [];
         store.sorting = values.sorting ?? {};
         store.projectOrder = values.projectOrder ?? [];
+        store.hiddenProjects = values.hiddenProjects ?? [];
         __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
         emit();
         return true;
@@ -36002,6 +36005,26 @@
   }
   function usePaseo() {
     return {
+      agents: {
+        ref: (agent) => ({
+          clearAttention: async () => {
+            const a = store.agents.find((x) => x.ref.key === (typeof agent === "string" ? agent : agent.key));
+            if (a) {
+              a.requiresAttention = false;
+              __log(`clearAttention ${a.id.slice(0, 14)}`);
+              emit();
+            }
+          },
+          cancel: async () => {
+            const a = store.agents.find((x) => x.ref.key === (typeof agent === "string" ? agent : agent.key));
+            if (a) {
+              a.status = "idle";
+              __log(`cancel ${a.id.slice(0, 14)}`);
+              emit();
+            }
+          }
+        })
+      },
       workspaces: {
         ref: (workspace) => ({
           archive: async () => {
@@ -55803,6 +55826,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 
   // shared/layout.ts
   var SECTION_METADATA_KEY = "workspaceSection";
+  var UNSORTED_KEY = "__unsorted";
   var sectionSchema = external_exports.object({
     id: external_exports.string().min(1),
     title: external_exports.string().min(1),
@@ -55824,11 +55848,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       /** Per-project session order: "manual" honours drags, "name" and "last" sort. Absent = manual. */
       sorting: external_exports.record(external_exports.string(), external_exports.enum(["manual", "name", "last"])).default({}),
       /** Manual project order as "container|project" keys; projects absent keep display order. */
-      projectOrder: external_exports.array(external_exports.string()).default([])
+      projectOrder: external_exports.array(external_exports.string()).default([]),
+      /** Project keys hidden from the sidebar; restorable from the manage screen. */
+      hiddenProjects: external_exports.array(external_exports.string()).default([])
     }),
     migrate(values, fromVersion) {
       const raw = values ?? {};
       const next = { ...raw };
+      if (next.hiddenProjects !== void 0 && !Array.isArray(next.hiddenProjects)) delete next.hiddenProjects;
       if (fromVersion < 2) {
         if (typeof next.sorting === "string") {
           if (next.sorting !== "manual") next.sorting = { __all: next.sorting };
@@ -55876,6 +55903,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: 9, color: "#fff" }, children: letter })
       }
     );
+  }
+  var ScrollView2 = (props) => {
+    const { style, contentContainerStyle, ...rest } = props;
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(View, { style: [style, { overflow: "auto", flex: 1 }], ...rest, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(View, { style: contentContainerStyle, children: props.children }) });
+  };
+  var SettingsSection = ({ title, children }) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(View, { style: { padding: 12 }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { color: "#fff", fontWeight: "700" }, children: title }),
+    children
+  ] });
+  var SettingsCard = ({ children, testID }) => /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(View, { "data-testid": testID, children });
+  var SettingsRow = ({ label, children }) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(View, { style: { flexDirection: "row", gap: 8, padding: 6 }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { color: "#ccc" }, children: label }),
+    children
+  ] });
+  function SettingsInput(_props) {
+    return null;
+  }
+  function SettingsSelect(_props) {
+    return null;
+  }
+  function SettingsAction(_props) {
+    return null;
+  }
+  function SettingsSwitch({ label, hint, value, onValueChange }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(View, { style: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 6 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(View, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { color: "#ccc" }, children: label }),
+        hint ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { color: "#777", fontSize: 11 }, children: hint }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MemoedPressable, { accessibilityRole: "switch", accessibilityState: { checked: value }, accessibilityLabel: label, onPress: () => onValueChange(!value), children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { color: value ? "#3fbf6f" : "#666" }, children: value ? "ON" : "OFF" }) })
+    ] });
   }
 
   // client/drag.tsx
@@ -56968,10 +57026,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const workspace = useWorkspace(menu?.workspace ?? "");
     const agents = useAgents({ where: (agent2) => agent2.workspace.key === (menu?.workspace.key ?? "") });
     const agent = useAgent(agents[0] ?? "");
+    const agentRef = agents[0] ?? null;
     return {
       label: workspace?.title ?? workspace?.name ?? menu?.workspace.id ?? "",
       pinned: !!workspace?.pinnedAt,
-      running: agent?.status === "running" || agent?.status === "initializing"
+      running: agent?.status === "running" || agent?.status === "initializing",
+      unread: !!agent?.requiresAttention,
+      agentRef,
+      projectKey: workspace?.project?.key ?? null
     };
   }
   var SORTINGS = ["manual", "name", "last"];
@@ -57118,6 +57180,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     onToggleProject,
     openSortMenu,
     projectOrder,
+    hiddenProjects,
     renamingId,
     onRenameEnd
   }) {
@@ -57130,7 +57193,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       orderBy: "name",
       groupBy: (item) => item.project ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }] : "__noproject"
     });
-    const sorted = (0, import_react37.useMemo)(() => sortProjectGroups(groups, `section:${section.id}`, projectOrder), [groups, section.id, projectOrder]);
+    const sorted = (0, import_react37.useMemo)(
+      () => sortProjectGroups(groups.filter((g) => !hiddenProjects.includes(g.key)), `section:${section.id}`, projectOrder),
+      [groups, section.id, projectOrder, hiddenProjects]
+    );
     const count = counter[0]?.items.length ?? 0;
     const headerKey = `header:${section.id}`;
     const areaKey = `area:${section.id}`;
@@ -57210,6 +57276,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     onToggleProject,
     openSortMenu,
     projectOrder,
+    hiddenProjects,
     renamingId,
     onRenameEnd
   }) {
@@ -57219,7 +57286,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       orderBy: "name",
       groupBy: (item) => item.project ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }] : "__noproject"
     });
-    const sorted = (0, import_react37.useMemo)(() => sortProjectGroups(groups, "top", projectOrder), [groups, projectOrder]);
+    const sorted = (0, import_react37.useMemo)(
+      () => sortProjectGroups(groups.filter((g) => !hiddenProjects.includes(g.key)), "top", projectOrder),
+      [groups, projectOrder, hiddenProjects]
+    );
     const info = (0, import_react37.useMemo)(() => ({ kind: "unsorted" }), []);
     if (sorted.length === 0) return null;
     return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(View, { children: sorted.map((group) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
@@ -57452,6 +57522,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         [settings]
       );
       const projectOrder = settings.status === "ready" ? settings.values.projectOrder ?? [] : [];
+      const hiddenProjects = settings.status === "ready" ? settings.values.hiddenProjects ?? [] : [];
       const registerProjectDrop = (0, import_react37.useCallback)(
         (fn) => {
           handleProjectDropRef.current = fn;
@@ -57611,6 +57682,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   onToggleProject: toggleProject,
                   openSortMenu,
                   projectOrder,
+                  hiddenProjects,
                   renamingId,
                   onRenameEnd
                 }
@@ -57661,6 +57733,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   onToggleProject: toggleProject,
                   openSortMenu,
                   projectOrder,
+                  hiddenProjects,
                   renamingId,
                   onRenameEnd
                 },
@@ -57774,6 +57847,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 }
               },
               {
+                id: "read",
+                label: "\u041E\u0442\u043C\u0435\u0442\u0438\u0442\u044C \u043A\u0430\u043A \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D\u043D\u043E\u0435",
+                disabled: !facts.unread,
+                onSelect: () => {
+                  if (!facts.agentRef) return;
+                  void paseo.agents.ref(facts.agentRef).clearAttention().catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+                }
+              },
+              {
+                id: "stop",
+                label: "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C",
+                disabled: !facts.running,
+                onSelect: () => {
+                  if (!facts.agentRef) return;
+                  void paseo.agents.ref(facts.agentRef).cancel().catch((error62) => setMenuNotice(error62 instanceof Error ? error62.message : String(error62)));
+                }
+              },
+              {
+                id: "hide",
+                label: "\u0421\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0435\u043A\u0442",
+                // Also disabled once hidden: a pinned session of a hidden project stays in the Pinned block.
+                disabled: !facts.projectKey || hiddenProjects.includes(facts.projectKey),
+                onSelect: () => {
+                  if (!facts.projectKey || settings.status !== "ready") return;
+                  void settings.save(
+                    { ...settings.values, hiddenProjects: [.../* @__PURE__ */ new Set([...hiddenProjects, facts.projectKey])] },
+                    settings.revision
+                  );
+                }
+              },
+              {
                 id: "archive",
                 label: "\u0410\u0440\u0445\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
                 danger: true,
@@ -57791,8 +57895,289 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     };
   }
 
-  // test/harness.tsx
+  // client/manager.tsx
+  var import_react38 = __toESM(require_react());
   var import_jsx_runtime27 = __toESM(require_jsx_runtime());
+  function newId() {
+    return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+  function SectionEditor({
+    section,
+    theme: theme2,
+    onSave,
+    onMove,
+    onDelete,
+    first,
+    last
+  }) {
+    const [editing, setEditing] = (0, import_react38.useState)(false);
+    const [title, setTitle] = (0, import_react38.useState)(section.title);
+    const [icon, setIcon] = (0, import_react38.useState)(section.icon ?? "");
+    const commit = (0, import_react38.useCallback)(() => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      onSave({ ...section, title: trimmed, icon: icon.trim() ? icon.trim() : void 0 });
+      setEditing(false);
+    }, [icon, onSave, section, title]);
+    const hintStyle = (0, import_react38.useMemo)(
+      () => ({ color: theme2.colors.foregroundMuted, fontSize: 12 }),
+      [theme2]
+    );
+    if (!editing) {
+      return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        SettingsRow,
+        {
+          label: section.title,
+          hint: section.icon ? `Icon: ${section.icon}` : "No icon",
+          error: void 0,
+          children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flexDirection: "row", flexWrap: "wrap", gap: 12 }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: () => setEditing(true), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: hintStyle, children: "Edit" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", disabled: first, onPress: () => onMove(-1), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: [hintStyle, first ? { opacity: 0.4 } : null], children: "Up" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", disabled: last, onPress: () => onMove(1), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: [hintStyle, last ? { opacity: 0.4 } : null], children: "Down" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: onDelete, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: [hintStyle, { color: theme2.colors.statusDanger }], children: "Delete" }) })
+          ] })
+        }
+      );
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(SettingsCard, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        SettingsInput,
+        {
+          label: "Title",
+          initialValue: section.title,
+          onChangeText: setTitle,
+          placeholder: "Section name"
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        SettingsInput,
+        {
+          label: "Icon (Lucide name, optional)",
+          initialValue: section.icon ?? "",
+          onChangeText: setIcon,
+          placeholder: "Folder, Rocket, Wrench\u2026"
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsRow, { label: "Done editing", error: void 0, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flexDirection: "row", gap: 12 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: commit, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: { color: theme2.colors.accent, fontSize: 12 }, children: "Save" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(MemoedPressable, { accessibilityRole: "button", onPress: () => setEditing(false), children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: hintStyle, children: "Cancel" }) })
+      ] }) })
+    ] });
+  }
+  function ProjectVisibilityRow({
+    reference,
+    hidden,
+    onChange
+  }) {
+    const project = useProject(reference);
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+      SettingsSwitch,
+      {
+        label: project?.displayName ?? reference.id,
+        hint: hidden ? "Hidden in the sidebar" : void 0,
+        value: !hidden,
+        onValueChange: (value) => onChange(!value)
+      }
+    );
+  }
+  function AssignRow({
+    reference,
+    options,
+    pending,
+    onPick
+  }) {
+    const workspace = useWorkspace(reference);
+    const assigned = (0, import_react38.useMemo)(() => {
+      const value = workspace ? String(workspace.metadata[SECTION_METADATA_KEY] ?? "") : "";
+      return value || UNSORTED_KEY;
+    }, [workspace]);
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+      SettingsSelect,
+      {
+        label: workspace ? workspace.title ?? workspace.name : reference.id,
+        value: assigned,
+        options: [...options],
+        disabled: pending,
+        onValueChange: onPick
+      }
+    );
+  }
+  function SectionsManagerScreen(view) {
+    const paseo = usePaseo();
+    const settings = useSettings(layout);
+    const [title, setTitle] = (0, import_react38.useState)("");
+    const [icon, setIcon] = (0, import_react38.useState)("");
+    const references = useWorkspaces({ orderBy: "name" });
+    const projects = useProjects({ orderBy: "displayName" });
+    const save = (0, import_react38.useCallback)(
+      (values) => {
+        if (settings.status !== "ready") return false;
+        void settings.save(values, settings.revision);
+        return true;
+      },
+      [settings]
+    );
+    const addSection = (0, import_react38.useCallback)(() => {
+      const trimmed = title.trim();
+      if (!trimmed || settings.status !== "ready") return;
+      const section = {
+        id: newId(),
+        title: trimmed,
+        ...icon.trim() ? { icon: icon.trim() } : {}
+      };
+      if (save({ ...settings.values, sections: [...settings.values.sections, section] })) {
+        setTitle("");
+        setIcon("");
+      }
+    }, [icon, save, settings, title]);
+    const hiddenProjects = settings.status === "ready" ? settings.values.hiddenProjects ?? [] : [];
+    const setHidden = (0, import_react38.useCallback)(
+      (projectKey, hidden) => {
+        if (settings.status !== "ready") return;
+        const next = hidden ? [...hiddenProjects, projectKey] : hiddenProjects.filter((key) => key !== projectKey);
+        void settings.save({ ...settings.values, hiddenProjects: next }, settings.revision);
+      },
+      [settings, hiddenProjects]
+    );
+    const assign = useMutation({
+      mutationFn: async ({ reference, to }) => {
+        await paseo.workspaces.ref(reference).setMetadata({ [SECTION_METADATA_KEY]: to });
+      }
+    });
+    const sectionOptions = (0, import_react38.useMemo)(() => {
+      if (settings.status !== "ready") return [];
+      return [
+        { label: "Unsorted", value: UNSORTED_KEY },
+        ...settings.values.sections.map((section) => ({ label: section.title, value: section.id }))
+      ];
+    }, [settings]);
+    const theme2 = view.theme;
+    const bodyStyle = (0, import_react38.useMemo)(() => ({ color: theme2.colors.foreground }), [theme2]);
+    const mutedStyle = (0, import_react38.useMemo)(
+      () => ({ color: theme2.colors.foregroundMuted, fontSize: 12 }),
+      [theme2]
+    );
+    if (settings.status === "loading") return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: bodyStyle, children: "Loading\u2026" });
+    if (settings.status !== "ready")
+      return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { gap: 12 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: bodyStyle, children: settings.error }),
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsSection, { title: "Recover", children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(SettingsCard, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+            SettingsAction,
+            {
+              label: "Reload",
+              actionLabel: "Reload",
+              onPress: () => void settings.reload()
+            }
+          ),
+          settings.status === "invalid" ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+            SettingsAction,
+            {
+              label: "Reset to defaults",
+              actionLabel: "Reset",
+              onPress: () => void settings.reset()
+            }
+          ) : null
+        ] }) })
+      ] });
+    const sections = settings.values.sections;
+    const updateSection = (index, next) => {
+      const list = sections.filter((_, i) => i !== index);
+      if (next) list.splice(index, 0, next);
+      save({ ...settings.values, sections: list });
+    };
+    const moveSection = (index, direction) => {
+      const target = index + direction;
+      if (target < 0 || target >= sections.length) return;
+      const list = [...sections];
+      [list[index], list[target]] = [list[target], list[index]];
+      save({ ...settings.values, sections: list });
+    };
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(ScrollView2, { style: { flex: 1 }, contentContainerStyle: { gap: 16, paddingBottom: 24 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(SettingsSection, { title: "Sections", info: "Divider lines with captions shown in the sidebar Sections view. Reorder them by dragging in the sidebar.", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsCard, { children: sections.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+          SettingsRow,
+          {
+            label: "No sections yet",
+            hint: "Add the first divider below.",
+            error: void 0
+          }
+        ) : sections.map((section, index) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+          SectionEditor,
+          {
+            section,
+            theme: theme2,
+            first: index === 0,
+            last: index === sections.length - 1,
+            onSave: (next) => updateSection(index, next),
+            onMove: (direction) => moveSection(index, direction),
+            onDelete: () => updateSection(index, null)
+          },
+          section.id
+        )) }),
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(SettingsCard, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+            SettingsInput,
+            {
+              label: "New section title",
+              onChangeText: setTitle,
+              placeholder: "For example: Work"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+            SettingsInput,
+            {
+              label: "Icon (optional)",
+              onChangeText: setIcon,
+              placeholder: "Folder, Rocket, Wrench\u2026"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+            SettingsAction,
+            {
+              label: "Add section",
+              actionLabel: "Add",
+              disabled: !title.trim(),
+              onPress: addSection
+            }
+          )
+        ] }),
+        settings.saveError ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: mutedStyle, children: settings.saveError }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsSection, { title: "Projects", info: "Hidden projects stay in the sidebar data but are not listed. Turn one back on to restore it.", children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsCard, { children: projects.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SettingsRow, { label: "No projects", error: void 0 }) : projects.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        ProjectVisibilityRow,
+        {
+          reference,
+          hidden: hiddenProjects.includes(reference.key),
+          onChange: (hidden) => setHidden(reference.key, hidden)
+        },
+        reference.key
+      )) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+        SettingsSection,
+        {
+          title: "Workspaces",
+          info: "Choose the divider each workspace belongs to, or drag a workspace onto a divider in the sidebar.",
+          children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(SettingsCard, { children: [
+            assign.error ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: mutedStyle, children: assign.error.message }) : null,
+            references.map((reference) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(
+              AssignRow,
+              {
+                reference,
+                options: sectionOptions,
+                pending: assign.isPending,
+                onPick: (to) => assign.mutate({ reference, to: to === UNSORTED_KEY ? null : to })
+              },
+              reference.key
+            ))
+          ] })
+        }
+      )
+    ] });
+  }
+
+  // test/harness.tsx
+  var import_jsx_runtime28 = __toESM(require_jsx_runtime());
   var theme = {
     colors: {
       surface0: "#141414",
@@ -57815,33 +58200,44 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     openTerminal: (r) => __log(`openTerminal ${r.id}`),
     openProject: (r) => __log(`openProject ${r.id}`)
   };
-  var viewProps = {
-    theme,
-    layout: { compact: false, platform: "web" },
-    active: { workspace: null, agent: null },
-    navigation,
-    dismiss: () => {
-    }
-  };
   function Log() {
-    const store2 = (0, import_react38.useSyncExternalStore)(__subscribe, __getStore, __getStore);
-    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { padding: 10 }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: { color: "#ffffff", fontSize: 13, fontWeight: "700" }, children: "Event log" }),
-      store2.log.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: { color: "#777", fontSize: 11 }, children: "\u2014 empty \u2014" }) : store2.log.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: { color: "#9fdc9f", fontSize: 11, paddingVertical: 1 }, children: entry }, `${index}-${entry}`))
+    const store2 = (0, import_react39.useSyncExternalStore)(__subscribe, __getStore, __getStore);
+    return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { padding: 10 }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Text, { style: { color: "#ffffff", fontSize: 13, fontWeight: "700" }, children: "Event log" }),
+      store2.log.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Text, { style: { color: "#777", fontSize: 11 }, children: "\u2014 empty \u2014" }) : store2.log.map((entry, index) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Text, { style: { color: "#9fdc9f", fontSize: 11, paddingVertical: 1 }, children: entry }, `${index}-${entry}`))
     ] });
   }
   var queryClient = new QueryClient();
   var SectionsView = createSectionsView((id2) => console.log("openSettings", id2));
   globalThis.__addBareWorkspace = __addBareWorkspace;
-  (0, import_client3.createRoot)(document.getElementById("root")).render(
-    /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(View, { style: { width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }, children: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(SectionsView, { ...viewProps }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(View, { style: { flex: 1, padding: 12 }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Log, {}),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Text, { style: { color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }, children: 'Demo: states of "Add collapsible workspace sidebar dividers"' }),
-        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(View, { style: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: ["running", "finished", "problem", "read-problem", "read"].map((s) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { id: `demo-${s}`, onClick: () => __setDemo(s), style: { padding: "6px 10px", fontSize: 12, cursor: "pointer" }, children: s }, s)) })
+  function App() {
+    const [screen, setScreen] = (0, import_react39.useState)("sidebar");
+    const viewProps = {
+      theme,
+      layout: { compact: false, platform: "web" },
+      active: { workspace: null, agent: null },
+      navigation,
+      dismiss: () => {
+      },
+      params: {},
+      host: { id: "local", label: "local (harness)" },
+      openScreen: () => {
+      }
+    };
+    return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { id: "toggle-screen", onClick: () => setScreen((s) => s === "sidebar" ? "manage" : "sidebar"), style: { margin: 6, fontSize: 11 }, children: screen === "sidebar" ? "\u2192 Manage sections" : "\u2192 Sidebar" }),
+        screen === "sidebar" ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SectionsView, { ...viewProps }) : /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SectionsManagerScreen, { ...viewProps })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { flex: 1, padding: 12 }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Log, {}),
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Text, { style: { color: "#ffffff", fontSize: 13, fontWeight: "700", marginTop: 16 }, children: 'Demo: states of "Add collapsible workspace sidebar dividers"' }),
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(View, { style: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: ["running", "finished", "problem", "read-problem", "read"].map((s) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { id: `demo-${s}`, onClick: () => __setDemo(s), style: { padding: "6px 10px", fontSize: 12, cursor: "pointer" }, children: s }, s)) })
       ] })
-    ] }) })
+    ] });
+  }
+  (0, import_client4.createRoot)(document.getElementById("root")).render(
+    /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(App, {}) })
   );
 })();
 /*! Bundled license information:

@@ -54,10 +54,14 @@ function useMenuFacts(menu: MenuState | null) {
   const workspace = useWorkspace(menu?.workspace ?? "");
   const agents = useAgents({ where: (agent) => agent.workspace.key === (menu?.workspace.key ?? "") });
   const agent = useAgent(agents[0] ?? "");
+  const agentRef = agents[0] ?? null;
   return {
     label: workspace?.title ?? workspace?.name ?? menu?.workspace.id ?? "",
     pinned: !!workspace?.pinnedAt,
     running: agent?.status === "running" || agent?.status === "initializing",
+    unread: !!agent?.requiresAttention,
+    agentRef,
+    projectKey: workspace?.project?.key ?? null,
   };
 }
 
@@ -259,6 +263,7 @@ function SectionBlock({
   onToggleProject,
   openSortMenu,
   projectOrder,
+  hiddenProjects,
   renamingId,
   onRenameEnd,
 }: {
@@ -277,6 +282,7 @@ function SectionBlock({
   onToggleProject: (projectKey: string) => void;
   openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
   projectOrder: readonly string[];
+  hiddenProjects: readonly string[];
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -292,7 +298,10 @@ function SectionBlock({
         ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
         : "__noproject",
   });
-  const sorted = useMemo(() => sortProjectGroups(groups, `section:${section.id}`, projectOrder), [groups, section.id, projectOrder]);
+  const sorted = useMemo(
+    () => sortProjectGroups(groups.filter((g) => !hiddenProjects.includes(g.key)), `section:${section.id}`, projectOrder),
+    [groups, section.id, projectOrder, hiddenProjects],
+  );
   const count = counter[0]?.items.length ?? 0;
   const headerKey = `header:${section.id}`;
   const areaKey = `area:${section.id}`;
@@ -373,6 +382,7 @@ function UnsectionedBlock({
   onToggleProject,
   openSortMenu,
   projectOrder,
+  hiddenProjects,
   renamingId,
   onRenameEnd,
 }: {
@@ -387,6 +397,7 @@ function UnsectionedBlock({
   onToggleProject: (projectKey: string) => void;
   openSortMenu: (projectKey: string) => (at: { x: number; y: number }) => void;
   projectOrder: readonly string[];
+  hiddenProjects: readonly string[];
   renamingId: string | null;
   onRenameEnd: () => void;
 }) {
@@ -399,7 +410,10 @@ function UnsectionedBlock({
         ? [{ key: item.project.key, title: item.projectDisplayName ?? item.project.id }]
         : "__noproject",
   });
-  const sorted = useMemo(() => sortProjectGroups(groups, "top", projectOrder), [groups, projectOrder]);
+  const sorted = useMemo(
+    () => sortProjectGroups(groups.filter((g) => !hiddenProjects.includes(g.key)), "top", projectOrder),
+    [groups, projectOrder, hiddenProjects],
+  );
   const info = useMemo<DropTargetInfo>(() => ({ kind: "unsorted" }), []);
   if (sorted.length === 0) return null;
   return (
@@ -701,6 +715,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
   // A project moves as a unit: every session of that project gets the target section, and the
   // project's rank in its destination container is set relative to the target project.
   const projectOrder: readonly string[] = settings.status === "ready" ? settings.values.projectOrder ?? [] : [];
+  const hiddenProjects: readonly string[] = settings.status === "ready" ? settings.values.hiddenProjects ?? [] : [];
   // Stable identity: ProjectMembers registers through it in an effect, and a fresh inline closure
   // every render would make that effect unregister the handler right when a drag re-renders.
   const registerProjectDrop = useCallback(
@@ -894,6 +909,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
           onToggleProject={toggleProject}
           openSortMenu={openSortMenu}
           projectOrder={projectOrder}
+          hiddenProjects={hiddenProjects}
           renamingId={renamingId}
           onRenameEnd={onRenameEnd}
         />
@@ -943,6 +959,7 @@ export function createSectionsView(openSettings: (id: string) => void) {
             onToggleProject={toggleProject}
             openSortMenu={openSortMenu}
             projectOrder={projectOrder}
+            hiddenProjects={hiddenProjects}
             renamingId={renamingId}
             onRenameEnd={onRenameEnd}
           />
@@ -1056,6 +1073,43 @@ export function createSectionsView(openSettings: (id: string) => void) {
                   .ref(menu.workspace)
                   .setPinned(!facts.pinned)
                   .catch((error: unknown) => setMenuNotice(error instanceof Error ? error.message : String(error)));
+              },
+            },
+            {
+              id: "read",
+              label: "Отметить как прочитанное",
+              disabled: !facts.unread,
+              onSelect: () => {
+                if (!facts.agentRef) return;
+                void paseo.agents
+                  .ref(facts.agentRef)
+                  .clearAttention()
+                  .catch((error: unknown) => setMenuNotice(error instanceof Error ? error.message : String(error)));
+              },
+            },
+            {
+              id: "stop",
+              label: "Остановить",
+              disabled: !facts.running,
+              onSelect: () => {
+                if (!facts.agentRef) return;
+                void paseo.agents
+                  .ref(facts.agentRef)
+                  .cancel()
+                  .catch((error: unknown) => setMenuNotice(error instanceof Error ? error.message : String(error)));
+              },
+            },
+            {
+              id: "hide",
+              label: "Скрыть проект",
+              // Also disabled once hidden: a pinned session of a hidden project stays in the Pinned block.
+              disabled: !facts.projectKey || hiddenProjects.includes(facts.projectKey),
+              onSelect: () => {
+                if (!facts.projectKey || settings.status !== "ready") return;
+                void settings.save(
+                  { ...settings.values, hiddenProjects: [...new Set([...hiddenProjects, facts.projectKey])] },
+                  settings.revision,
+                );
               },
             },
             {

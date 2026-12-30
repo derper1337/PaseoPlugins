@@ -51,6 +51,7 @@ export interface Store {
   collapsedProjects: string[];
   sorting: Record<string, "manual" | "name" | "last">;
   projectOrder: string[];
+  hiddenProjects: string[];
   workspaces: any[];
   agents: any[];
   log: LogEntry[];
@@ -63,6 +64,7 @@ const store: Store = {
   collapsedProjects: [],
   sorting: {},
   projectOrder: [],
+  hiddenProjects: [],
   workspaces: workspaceSeeds.map((seed) => ({
     ref: ref("workspace", seed.id),
     hostId,
@@ -133,6 +135,7 @@ function buildSnapshot(): Store {
     collapsedProjects: [...store.collapsedProjects],
     sorting: store.sorting,
     projectOrder: [...store.projectOrder],
+    hiddenProjects: [...store.hiddenProjects],
     workspaces: [...store.workspaces],
     agents: [...store.agents],
     log: [...store.log],
@@ -156,7 +159,7 @@ export function useSettings(_definition: unknown) {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
     status: "ready" as const,
-    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting, projectOrder: snapshot.projectOrder },
+    values: { sections: snapshot.sections, collapsed: snapshot.collapsed, order: snapshot.order, collapsedProjects: snapshot.collapsedProjects, sorting: snapshot.sorting, projectOrder: snapshot.projectOrder, hiddenProjects: snapshot.hiddenProjects },
     revision: "r1",
     saving: false,
     saveError: null,
@@ -167,6 +170,7 @@ export function useSettings(_definition: unknown) {
       store.collapsedProjects = values.collapsedProjects ?? [];
       store.sorting = values.sorting ?? {};
       store.projectOrder = values.projectOrder ?? [];
+      store.hiddenProjects = values.hiddenProjects ?? [];
       __log(`settings saved: ${values.sections.length} sections, collapsed ${values.collapsed.length}`);
       emit();
       return true;
@@ -178,6 +182,18 @@ export function useSettings(_definition: unknown) {
 
 export function usePaseo() {
   return {
+    agents: {
+      ref: (agent: any) => ({
+        clearAttention: async () => {
+          const a = store.agents.find((x) => x.ref.key === (typeof agent === "string" ? agent : agent.key));
+          if (a) { a.requiresAttention = false; __log(`clearAttention ${a.id.slice(0, 14)}`); emit(); }
+        },
+        cancel: async () => {
+          const a = store.agents.find((x) => x.ref.key === (typeof agent === "string" ? agent : agent.key));
+          if (a) { a.status = "idle"; __log(`cancel ${a.id.slice(0, 14)}`); emit(); }
+        },
+      }),
+    },
     workspaces: {
       ref: (workspace: any) => ({
         archive: async () => {
