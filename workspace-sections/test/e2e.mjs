@@ -166,19 +166,21 @@ const expectedAll = store((s) => {
 });
 const MARKER_LABELS = Object.values(LABEL);
 const markerIn = (name) => {
-  const btn = [...document.querySelectorAll(`button[aria-label^="Collapse ${name}"]`)][0];
+  const btn = [...document.querySelectorAll(`button[aria-label^="Collapse ${name}"], button[aria-label^="Expand ${name}"]`)][0];
   if (!btn) return { missing: true };
   const kids = [...btn.children];
   const idx = kids.findIndex((k) => MARKER_LABELS.includes(k.getAttribute("aria-label")));
+  const texts = kids.map((k) => k.textContent.trim());
   if (idx < 0) return { none: true, kids: kids.map((k) => k.tagName + "[" + (k.getAttribute("aria-label") ?? "") + "]") };
-  return { label: kids[idx].getAttribute("aria-label"), before: idx, total: kids.length, after: kids[idx + 1]?.textContent ?? null };
+  return { label: kids[idx].getAttribute("aria-label"), before: idx, total: kids.length, last: texts[texts.length - 1], chevron: texts.some((t) => t === "▸" || t === "▾"), expanded: btn.getAttribute("aria-expanded") };
 };
 const G = {};
 for (const name of Object.keys(expectedAll)) {
   const m = markerIn(name);
   G[name] = { expected: expectedAll[name], got: m };
   check(`G.marker.${name}`, m.label === LABEL[expectedAll[name]], { expected: LABEL[expectedAll[name]], got: m });
-  check(`G.position.${name}`, m.before === 2 && m.total === 4 && m.after === name, m);
+  // The triangle is the first child, the old chevron is gone, the name is still last, and the header reports aria-expanded.
+  check(`G.position.${name}`, m.before === 0 && m.total === 3 && m.last === name && !m.chevron && m.expanded === "true", m);
 }
 R._projectMarkers = G;
 // Every header of a project split across dividers shows the same, project-wide state.
@@ -202,6 +204,15 @@ await press(document.querySelector("#demo-running"));
 check("G.seq.back_to_running", (await pp()) === "Running", await pp());
 await press(document.querySelector("#demo-read"));
 check("G.seq.read_problem", (await pp()) === "Read, had an error", await pp());
+// The triangle is the disclosure control: pressing the header collapses (aria-expanded=false, label "Expand"), pressing again restores.
+{
+  const btn = () => [...document.querySelectorAll('button[aria-label^="Collapse CogmindTheme"], button[aria-label^="Expand CogmindTheme"]')][0];
+  await press(btn()); await tick(220);
+  check("G.toggle.collapse", btn().getAttribute("aria-expanded") === "false" && btn().getAttribute("aria-label") === "Expand CogmindTheme", { expanded: btn().getAttribute("aria-expanded"), label: btn().getAttribute("aria-label") });
+  check("G.toggle.status_kept_when_collapsed", markerIn("CogmindTheme").label === "Running", markerIn("CogmindTheme"));
+  await press(btn()); await tick(220);
+  check("G.toggle.expand", btn().getAttribute("aria-expanded") === "true" && btn().getAttribute("aria-label") === "Collapse CogmindTheme", { expanded: btn().getAttribute("aria-expanded"), label: btn().getAttribute("aria-label") });
+}
 // "No project" is not a project: no marker there.
 check("G.noproject_no_marker", ![...document.querySelectorAll('[role="heading"]')].some((e) => e.textContent.trim() === "No project" && e.querySelector('[aria-label]')));
 // The bare "+" workspace has no agent: it does not change the project-less heading and the rows keep their own markers.

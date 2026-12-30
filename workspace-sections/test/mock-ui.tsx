@@ -8,6 +8,7 @@ export function Icon({ name, size = 14, color = "#888" }: any) {
     ChevronDown: "▾",
     GripVertical: "⠿",
     TriangleAlert: "⚠",
+    Triangle: "△",
   };
   return (
     <Text style={{ fontSize: size ?? 12, color, width: size + 2, textAlign: "center" }}>

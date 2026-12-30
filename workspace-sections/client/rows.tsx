@@ -23,7 +23,7 @@ import {
   type DropIndicator,
   type DropTargetInfo,
 } from "./drag";
-import { AgentStatusDot, AttentionDot, StatusDot, attentionOf, projectAttention, type Attention } from "./status";
+import { AgentStatusDot, StatusDot, StatusTriangle, attentionOf, projectAttention, type Attention } from "./status";
 import { RenameField } from "./menu";
 import { attachContextMenu } from "./web";
 
@@ -350,11 +350,11 @@ function AgentAttention({ agentRef, onReport }: { agentRef: AgentRef; onReport: 
 }
 
 /**
- * Project header marker: one state for every session of the project — in every divider, pinned
+ * Project header triangle: one state for every session of the project — in every divider, pinned
  * or not — each read the way its row reads it: the workspace's main agent. The aggregate is taken
  * over the current agent list only, so a session that leaves never leaves its state behind.
  */
-function ProjectMarker({ projectKey, theme }: { projectKey: string; theme: PluginSidebarViewProps["theme"] }) {
+function ProjectTriangle({ projectKey, collapsed, theme }: { projectKey: string; collapsed: boolean; theme: PluginSidebarViewProps["theme"] }) {
   const members = useWorkspaces({ where: (workspace) => workspace.project?.key === projectKey });
   const memberKeys = useMemo(() => new Set(members.map((member) => member.key)), [members]);
   const agents = useAgents({ where: (agent) => !agent.parentAgent && memberKeys.has(agent.workspace.key) });
@@ -371,9 +371,7 @@ function ProjectMarker({ projectKey, theme }: { projectKey: string; theme: Plugi
       {agents.map((agent) => (
         <AgentAttention key={agent.key} agentRef={agent} onReport={report} />
       ))}
-      {/* The header's flex gap (4) separates the marker from the icon; 3 on the right keeps the
-          marker-to-name distance at the rows' 7. */}
-      <AttentionDot attention={attention} theme={theme} spacing={3} />
+      <StatusTriangle attention={attention} collapsed={collapsed} theme={theme} />
     </>
   );
 }
@@ -434,6 +432,7 @@ export function ProjectHeading({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${project.displayName}`}
+        accessibilityState={{ expanded: !collapsed }}
         onPress={controller && dragPayload ? undefined : onToggle}
         style={(state: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
@@ -449,13 +448,9 @@ export function ProjectHeading({
           cursor: "pointer" as const,
         })}
       >
-        <Icon
-          name={collapsed ? "ChevronRight" : "ChevronDown"}
-          size={12}
-          color={theme.colors.foregroundMuted}
-        />
+        {/* The triangle replaces the chevron: it toggles the list and carries the project's status. */}
+        <ProjectTriangle projectKey={reference.key} collapsed={collapsed} theme={theme} />
         <ProjectIcon project={reference} displayName={project.displayName} size={14} />
-        <ProjectMarker projectKey={reference.key} theme={theme} />
         <Text numberOfLines={1} style={labelStyle}>
           {project.displayName}
         </Text>

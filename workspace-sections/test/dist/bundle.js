@@ -55879,7 +55879,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       ChevronRight: "\u25B8",
       ChevronDown: "\u25BE",
       GripVertical: "\u283F",
-      TriangleAlert: "\u26A0"
+      TriangleAlert: "\u26A0",
+      Triangle: "\u25B3"
     };
     return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Text, { style: { fontSize: size ?? 12, color, width: size + 2, textAlign: "center" }, children: glyph[name] ?? "\u25C7" });
   }
@@ -56251,16 +56252,28 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: spacing }, accessibilityLabel: ATTENTION_LABEL.running, children: rings });
   }
+  var pulseLoop = (value) => Animated_default2.loop(
+    Animated_default2.sequence([
+      Animated_default2.timing(value, { toValue: 0.55, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false }),
+      Animated_default2.timing(value, { toValue: 1, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false })
+    ])
+  );
+  function Pulsing({ children }) {
+    const opacity = useLoop(pulseLoop, 1800);
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity }, children });
+  }
+  var blinkLoop = (value) => Animated_default2.loop(
+    Animated_default2.sequence([
+      Animated_default2.timing(value, { toValue: 0.3, duration: 260, easing: Easing_default.step0, useNativeDriver: false }),
+      Animated_default2.timing(value, { toValue: 1, duration: 260, easing: Easing_default.step0, useNativeDriver: false })
+    ])
+  );
+  function Blinking({ children }) {
+    const opacity = useLoop(blinkLoop, 520);
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity }, children });
+  }
   function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
-    const opacity = useLoop(
-      (value) => Animated_default2.loop(
-        Animated_default2.sequence([
-          Animated_default2.timing(value, { toValue: 0.55, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false }),
-          Animated_default2.timing(value, { toValue: 1, duration: 900, easing: Easing_default.inOut(Easing_default.sin), useNativeDriver: false })
-        ])
-      ),
-      1800
-    );
+    const opacity = useLoop(pulseLoop, 1800);
     const inset = size / 6;
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       View,
@@ -56277,15 +56290,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     );
   }
   function Blink({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
-    const opacity = useLoop(
-      (value) => Animated_default2.loop(
-        Animated_default2.sequence([
-          Animated_default2.timing(value, { toValue: 0.3, duration: 260, easing: Easing_default.step0, useNativeDriver: false }),
-          Animated_default2.timing(value, { toValue: 1, duration: 260, easing: Easing_default.step0, useNativeDriver: false })
-        ])
-      ),
-      520
-    );
+    const opacity = useLoop(blinkLoop, 520);
     const inset = size / 6;
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       View,
@@ -56325,6 +56330,53 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       default:
         return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_COLOR, spacing });
     }
+  }
+  var TRIANGLE_SIZE = 14;
+  function ChaseTriangles({ color, size = TRIANGLE_SIZE }) {
+    const phase = useLoop(
+      (value) => Animated_default2.loop(Animated_default2.timing(value, { toValue: 2, duration: 1e3, easing: Easing_default.linear, useNativeDriver: false })),
+      1e3
+    );
+    const outer = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
+    const inner = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(View, { style: { width: size, height: size, alignItems: "center", justifyContent: "center" }, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { position: "absolute", opacity: outer }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size, color }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Animated_default2.View, { style: { opacity: inner }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: Math.round(size * 0.57), color }) })
+    ] });
+  }
+  function StatusTriangle({ attention, collapsed, theme: theme2 }) {
+    const rotation = (0, import_react33.useRef)(new Animated_default2.Value(collapsed ? 0 : 180)).current;
+    (0, import_react33.useEffect)(() => {
+      const animation = Animated_default2.timing(rotation, { toValue: collapsed ? 0 : 180, duration: 160, easing: Easing_default.out(Easing_default.cubic), useNativeDriver: false });
+      animation.start();
+      return () => animation.stop();
+    }, [collapsed, rotation]);
+    const rotate = rotation.interpolate({ inputRange: [0, 180], outputRange: ["0deg", "180deg"] });
+    let glyph;
+    switch (attention) {
+      case "running":
+        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseTriangles, { color: RUNNING_COLOR });
+        break;
+      case "finished":
+        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulsing, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: UNREAD_SUCCESS_COLOR }) });
+        break;
+      case "problem":
+        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blinking, { children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: theme2.colors.statusDanger }) });
+        break;
+      case "read-problem":
+        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: READ_PROBLEM_COLOR });
+        break;
+      default:
+        glyph = /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Icon, { name: "Triangle", size: TRIANGLE_SIZE, color: theme2.colors.foregroundMuted });
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      Animated_default2.View,
+      {
+        style: { width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] },
+        accessibilityLabel: ATTENTION_LABEL[attention],
+        children: glyph
+      }
+    );
   }
   function AgentStatusDot({ agent, theme: theme2 }) {
     return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(AttentionDot, { attention: attentionOf(agent), theme: theme2 });
@@ -56752,7 +56804,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }, [agentRef.key, state, onReport]);
     return null;
   }
-  function ProjectMarker({ projectKey, theme: theme2 }) {
+  function ProjectTriangle({ projectKey, collapsed, theme: theme2 }) {
     const members2 = useWorkspaces({ where: (workspace) => workspace.project?.key === projectKey });
     const memberKeys = (0, import_react35.useMemo)(() => new Set(members2.map((member) => member.key)), [members2]);
     const agents = useAgents({ where: (agent) => !agent.parentAgent && memberKeys.has(agent.workspace.key) });
@@ -56766,7 +56818,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     );
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(import_jsx_runtime24.Fragment, { children: [
       agents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(AgentAttention, { agentRef: agent, onReport: report }, agent.key)),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(AttentionDot, { attention, theme: theme2, spacing: 3 })
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(StatusTriangle, { attention, collapsed, theme: theme2 })
     ] });
   }
   function ProjectHeading({
@@ -56808,6 +56860,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
             {
               accessibilityRole: "button",
               accessibilityLabel: `${collapsed ? "Expand" : "Collapse"} ${project.displayName}`,
+              accessibilityState: { expanded: !collapsed },
               onPress: controller && dragPayload ? void 0 : onToggle,
               style: (state) => ({
                 flexDirection: "row",
@@ -56823,16 +56876,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                 cursor: "pointer"
               }),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
-                  Icon,
-                  {
-                    name: collapsed ? "ChevronRight" : "ChevronDown",
-                    size: 12,
-                    color: theme2.colors.foregroundMuted
-                  }
-                ),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectTriangle, { projectKey: reference.key, collapsed, theme: theme2 }),
                 /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectIcon, { project: reference, displayName: project.displayName, size: 14 }),
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectMarker, { projectKey: reference.key, theme: theme2 }),
                 /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Text, { numberOfLines: 1, style: labelStyle, children: project.displayName })
               ]
             }

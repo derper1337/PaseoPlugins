@@ -136,19 +136,20 @@ const expectedAll = await store(() => {
 });
 const markerIn = (name) => page.evaluate((n) => {
   const labels = ["Running", "Unread answer", "Needs attention", "Read, had an error", "Read"];
-  const btn = document.querySelector(`button[aria-label^="Collapse ${n}"]`);
+  const btn = [...document.querySelectorAll(`button[aria-label^="Collapse ${n}"], button[aria-label^="Expand ${n}"]`)][0];
   if (!btn) return { missing: true };
   const kids = [...btn.children];
   const idx = kids.findIndex((k) => labels.includes(k.getAttribute("aria-label")));
   if (idx < 0) return { none: true, kids: kids.map((k) => k.tagName + ":" + k.getAttribute("aria-label")) };
-  return { label: kids[idx].getAttribute("aria-label"), before: idx, total: kids.length, after: kids[idx + 1]?.textContent ?? null };
+  const texts = kids.map((k) => k.textContent.trim());
+  return { label: kids[idx].getAttribute("aria-label"), before: idx, total: kids.length, last: texts[texts.length - 1], chevron: texts.some((t) => t === "▸" || t === "▾"), expanded: btn.getAttribute("aria-expanded") };
 }, name);
 const G = {};
 for (const name of Object.keys(expectedAll)) {
   const m = await markerIn(name);
   G[name] = { expected: expectedAll[name], got: m };
   check(`G.marker.${name}`, m.label === LABEL[expectedAll[name]], { expected: LABEL[expectedAll[name]], got: m });
-  check(`G.position.${name}`, m.before === 2 && m.total === 4 && m.after === name, m);
+  check(`G.position.${name}`, m.before === 0 && m.total === 3 && m.last === name && !m.chevron && m.expanded === "true", m);
 }
 R.G = G;
 // Explicit sequence on PaseoPlugins through the demo agent (its session): after step A the project

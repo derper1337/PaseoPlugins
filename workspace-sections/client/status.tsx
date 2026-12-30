@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Easing, View } from "react-native";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
 export const MARKER_SIZE = 12;
@@ -117,18 +118,38 @@ export function ChaseSquares({ color, size = MARKER_SIZE, spacing = MARKER_SPACI
   );
 }
 
-/** Gentle breathing: slow sine between bright and medium, never near-invisible. */
-export function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
-  const opacity = useLoop(
-    (value) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(value, { toValue: 0.55, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-          Animated.timing(value, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
-        ]),
-      ),
-    1800,
+/** Unread-answer breathing: slow sine between bright and medium, never near-invisible. */
+const pulseLoop = (value: Animated.Value) =>
+  Animated.loop(
+    Animated.sequence([
+      Animated.timing(value, { toValue: 0.55, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+      Animated.timing(value, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+    ]),
   );
+/** Opacity wrapper for any glyph that should breathe like the unread-answer square. */
+function Pulsing({ children }: { children: ReactNode }) {
+  const opacity = useLoop(pulseLoop, 1800);
+  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
+}
+
+/** Hard blink: snaps between bright and dim, no easing. Never fully invisible, so a screenshot
+ *  caught mid-blink (or a glance) still shows a red marker. Demands attention until the session is opened. */
+const blinkLoop = (value: Animated.Value) =>
+  Animated.loop(
+    Animated.sequence([
+      Animated.timing(value, { toValue: 0.3, duration: 260, easing: Easing.step0, useNativeDriver: false }),
+      Animated.timing(value, { toValue: 1, duration: 260, easing: Easing.step0, useNativeDriver: false }),
+    ]),
+  );
+/** Opacity wrapper for any glyph that should blink like the unread-problem square. */
+function Blinking({ children }: { children: ReactNode }) {
+  const opacity = useLoop(blinkLoop, 520);
+  return <Animated.View style={{ opacity }}>{children}</Animated.View>;
+}
+
+/** Unread finished answer: a breathing square. */
+export function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
+  const opacity = useLoop(pulseLoop, 1800);
   const inset = size / 6;
   return (
     <View
@@ -145,16 +166,7 @@ export function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: M
 /** Hard blink: snaps between bright and dim, no easing. Never fully invisible, so a screenshot
  *  caught mid-blink (or a glance) still shows a red marker. Demands attention until the session is opened. */
 export function Blink({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
-  const opacity = useLoop(
-    (value) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(value, { toValue: 0.3, duration: 260, easing: Easing.step0, useNativeDriver: false }),
-          Animated.timing(value, { toValue: 1, duration: 260, easing: Easing.step0, useNativeDriver: false }),
-        ]),
-      ),
-    520,
-  );
+  const opacity = useLoop(blinkLoop, 520);
   const inset = size / 6;
   return (
     <View
@@ -195,6 +207,76 @@ export function AttentionDot({ attention, theme, spacing }: { attention: Attenti
     default:
       return <Dot color={READ_COLOR} spacing={spacing} />;
   }
+}
+
+export const TRIANGLE_SIZE = 14;
+
+/** Two concentric triangles handing brightness to each other: the project's "agents at work" chase. */
+export function ChaseTriangles({ color, size = TRIANGLE_SIZE }: { color: string; size?: number }) {
+  const phase = useLoop(
+    (value) => Animated.loop(Animated.timing(value, { toValue: 2, duration: 1000, easing: Easing.linear, useNativeDriver: false })),
+    1000,
+  );
+  const outer = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [1, 0.3, 1] });
+  const inner = phase.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 0.3] });
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Animated.View style={{ position: "absolute", opacity: outer }}>
+        <Icon name="Triangle" size={size} color={color} />
+      </Animated.View>
+      <Animated.View style={{ opacity: inner }}>
+        <Icon name="Triangle" size={Math.round(size * 0.57)} color={color} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * The project's disclosure control and its status in one glyph: an outline triangle that points up
+ * when the project is collapsed and down when expanded (animated), tinted and animated by state.
+ * "Read" keeps the muted control colour — it must stay legible as the thing you click.
+ */
+export function StatusTriangle({ attention, collapsed, theme }: { attention: Attention; collapsed: boolean; theme: PluginTheme }) {
+  const rotation = useRef(new Animated.Value(collapsed ? 0 : 180)).current;
+  useEffect(() => {
+    const animation = Animated.timing(rotation, { toValue: collapsed ? 0 : 180, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    animation.start();
+    return () => animation.stop();
+  }, [collapsed, rotation]);
+  const rotate = rotation.interpolate({ inputRange: [0, 180], outputRange: ["0deg", "180deg"] });
+  let glyph: ReactNode;
+  switch (attention) {
+    case "running":
+      glyph = <ChaseTriangles color={RUNNING_COLOR} />;
+      break;
+    case "finished":
+      glyph = (
+        <Pulsing>
+          <Icon name="Triangle" size={TRIANGLE_SIZE} color={UNREAD_SUCCESS_COLOR} />
+        </Pulsing>
+      );
+      break;
+    case "problem":
+      glyph = (
+        <Blinking>
+          <Icon name="Triangle" size={TRIANGLE_SIZE} color={theme.colors.statusDanger} />
+        </Blinking>
+      );
+      break;
+    case "read-problem":
+      glyph = <Icon name="Triangle" size={TRIANGLE_SIZE} color={READ_PROBLEM_COLOR} />;
+      break;
+    default:
+      glyph = <Icon name="Triangle" size={TRIANGLE_SIZE} color={theme.colors.foregroundMuted} />;
+  }
+  return (
+    <Animated.View
+      style={{ width: TRIANGLE_SIZE, height: TRIANGLE_SIZE, alignItems: "center", justifyContent: "center", transform: [{ rotate }] }}
+      accessibilityLabel={ATTENTION_LABEL[attention]}
+    >
+      {glyph}
+    </Animated.View>
+  );
 }
 
 /** Agent session marker: running / unread finished / unread problem / read / read problem. */
