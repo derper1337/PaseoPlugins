@@ -3,8 +3,19 @@ import { Animated, Easing, View } from "react-native";
 import type { PluginAgentSnapshot, PluginTheme, WorkspaceIndicator } from "@getpaseo/plugin";
 
 export const MARKER_SIZE = 12;
+/** Space between a marker and the label that follows it (session rows). */
+const MARKER_SPACING = 7;
 
 export type Attention = "running" | "finished" | "problem" | "read" | "read-problem";
+
+/** Accessible name of each marker state; also what the harness checks project markers by. */
+const ATTENTION_LABEL: Record<Attention, string> = {
+  running: "Running",
+  finished: "Unread answer",
+  problem: "Needs attention",
+  "read-problem": "Read, had an error",
+  read: "Read",
+};
 
 /**
  * Map an agent to an attention state. `requiresAttention` clears once the user opens the session,
@@ -17,6 +28,19 @@ export function attentionOf(agent: PluginAgentSnapshot): Attention {
   return problem ? "read-problem" : "read";
 }
 
+/**
+ * Project marker: the most demanding state among its sessions. An unread problem outranks live
+ * activity (an alert must not be hidden behind progress); running outranks an unread answer (a
+ * sticky unread result must not mask agents working right now — its row still pulses green).
+ */
+const RANK: Record<Attention, number> = { problem: 0, running: 1, finished: 2, "read-problem": 3, read: 4 };
+
+export function projectAttention(states: readonly Attention[]): Attention {
+  let best: Attention = "read";
+  for (const state of states) if (RANK[state] < RANK[best]) best = state;
+  return best;
+}
+
 /** Fixed hues. The theme exposes no blue; its success/danger tokens are too dim for unread markers. */
 export const RUNNING_COLOR = "#4fa3ff";
 /** Saturated green for an unread finished answer; clearly above the theme's surface colours. */
@@ -25,6 +49,13 @@ export const UNREAD_SUCCESS_COLOR = "#35e07a";
 export const READ_PROBLEM_COLOR = "#8a3a3a";
 /** Read: a grey just one step above the dark sidebar surface. */
 export const READ_COLOR = "#3a3a3a";
+
+interface MarkerProps {
+  color: string;
+  size?: number;
+  /** Right margin: the gap to the label that follows. */
+  spacing?: number;
+}
 
 /**
  * Run one looping animation for the lifetime of the component. The build function is read
@@ -44,7 +75,7 @@ function useLoop(build: (value: Animated.Value) => Animated.CompositeAnimation, 
 }
 
 /** Three concentric squares; exactly one is bright at a time, inner -> middle -> outer. */
-export function ChaseSquares({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
+export function ChaseSquares({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
   const step = 1000 / 3;
   const tick = useLoop(
     (value) =>
@@ -80,14 +111,14 @@ export function ChaseSquares({ color, size = MARKER_SIZE }: { color: string; siz
     );
   });
   return (
-    <View style={{ width: size, height: size, marginRight: 7 }} accessibilityLabel="Running">
+    <View style={{ width: size, height: size, marginRight: spacing }} accessibilityLabel={ATTENTION_LABEL.running}>
       {rings}
     </View>
   );
 }
 
 /** Gentle breathing: slow sine between bright and medium, never near-invisible. */
-export function Pulse({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
+export function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
   const opacity = useLoop(
     (value) =>
       Animated.loop(
@@ -100,7 +131,10 @@ export function Pulse({ color, size = MARKER_SIZE }: { color: string; size?: num
   );
   const inset = size / 6;
   return (
-    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+    <View
+      style={{ width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" }}
+      accessibilityLabel={ATTENTION_LABEL.finished}
+    >
       <Animated.View
         style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }}
       />
@@ -110,7 +144,7 @@ export function Pulse({ color, size = MARKER_SIZE }: { color: string; size?: num
 
 /** Hard blink: snaps between bright and dim, no easing. Never fully invisible, so a screenshot
  *  caught mid-blink (or a glance) still shows a red marker. Demands attention until the session is opened. */
-export function Blink({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
+export function Blink({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }: MarkerProps) {
   const opacity = useLoop(
     (value) =>
       Animated.loop(
@@ -123,7 +157,10 @@ export function Blink({ color, size = MARKER_SIZE }: { color: string; size?: num
   );
   const inset = size / 6;
   return (
-    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+    <View
+      style={{ width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" }}
+      accessibilityLabel={ATTENTION_LABEL.problem}
+    >
       <Animated.View
         style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }}
       />
@@ -132,29 +169,37 @@ export function Blink({ color, size = MARKER_SIZE }: { color: string; size?: num
 }
 
 /** Static marker: a filled square the size of the chase indicator's inner square. */
-export function Dot({ color, size = MARKER_SIZE }: { color: string; size?: number }) {
+export function Dot({ color, size = MARKER_SIZE, spacing = MARKER_SPACING, label = ATTENTION_LABEL.read }: MarkerProps & { label?: string }) {
   const inset = size / 6;
   return (
-    <View style={{ width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }}>
+    <View
+      style={{ width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" }}
+      accessibilityLabel={label}
+    >
       <View style={{ width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color }} />
     </View>
   );
 }
 
+/** Any marker, by state: the same five visuals for a session row and a project header. */
+export function AttentionDot({ attention, theme, spacing }: { attention: Attention; theme: PluginTheme; spacing?: number }) {
+  switch (attention) {
+    case "running":
+      return <ChaseSquares color={RUNNING_COLOR} spacing={spacing} />;
+    case "finished":
+      return <Pulse color={UNREAD_SUCCESS_COLOR} spacing={spacing} />;
+    case "problem":
+      return <Blink color={theme.colors.statusDanger} spacing={spacing} />;
+    case "read-problem":
+      return <Dot color={READ_PROBLEM_COLOR} spacing={spacing} label={ATTENTION_LABEL["read-problem"]} />;
+    default:
+      return <Dot color={READ_COLOR} spacing={spacing} />;
+  }
+}
+
 /** Agent session marker: running / unread finished / unread problem / read / read problem. */
 export function AgentStatusDot({ agent, theme }: { agent: PluginAgentSnapshot; theme: PluginTheme }) {
-  switch (attentionOf(agent)) {
-    case "running":
-      return <ChaseSquares color={RUNNING_COLOR} />;
-    case "finished":
-      return <Pulse color={UNREAD_SUCCESS_COLOR} />;
-    case "problem":
-      return <Blink color={theme.colors.statusDanger} />;
-    case "read-problem":
-      return <Dot color={READ_PROBLEM_COLOR} />;
-    default:
-      return <Dot color={READ_COLOR} />;
-  }
+  return <AttentionDot attention={attentionOf(agent)} theme={theme} />;
 }
 
 const workspaceColor: Record<WorkspaceIndicator, keyof PluginTheme["colors"]> = {

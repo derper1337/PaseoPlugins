@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
@@ -8,6 +8,7 @@ import {
   useProject,
   useProjects,
   useWorkspace,
+  useWorkspaces,
   type AgentRef,
   type PluginSidebarViewProps,
   type WorkspaceRef,
@@ -22,7 +23,7 @@ import {
   type DropIndicator,
   type DropTargetInfo,
 } from "./drag";
-import { AgentStatusDot, StatusDot } from "./status";
+import { AgentStatusDot, AttentionDot, StatusDot, attentionOf, projectAttention, type Attention } from "./status";
 import { RenameField } from "./menu";
 import { attachContextMenu } from "./web";
 
@@ -336,6 +337,48 @@ function AgentMarker({
 }
 
 /**
+ * Reads one agent's attention and reports it up from a layout effect, so the parent's aggregate
+ * is complete before the browser paints — no flash of a stale marker on mount.
+ */
+function AgentAttention({ agentRef, onReport }: { agentRef: AgentRef; onReport: (key: string, state: Attention) => void }) {
+  const agent = useAgent(agentRef);
+  const state = agent ? attentionOf(agent) : null;
+  useLayoutEffect(() => {
+    if (state) onReport(agentRef.key, state);
+  }, [agentRef.key, state, onReport]);
+  return null;
+}
+
+/**
+ * Project header marker: one state for every session of the project — in every divider, pinned
+ * or not — each read the way its row reads it: the workspace's main agent. The aggregate is taken
+ * over the current agent list only, so a session that leaves never leaves its state behind.
+ */
+function ProjectMarker({ projectKey, theme }: { projectKey: string; theme: PluginSidebarViewProps["theme"] }) {
+  const members = useWorkspaces({ where: (workspace) => workspace.project?.key === projectKey });
+  const memberKeys = useMemo(() => new Set(members.map((member) => member.key)), [members]);
+  const agents = useAgents({ where: (agent) => !agent.parentAgent && memberKeys.has(agent.workspace.key) });
+  const [states, setStates] = useState<Readonly<Record<string, Attention>>>({});
+  const report = useCallback((key: string, state: Attention) => {
+    setStates((prev) => (prev[key] === state ? prev : { ...prev, [key]: state }));
+  }, []);
+  const attention = useMemo(
+    () => projectAttention(agents.map((agent) => states[agent.key]).filter((state): state is Attention => state !== undefined)),
+    [agents, states],
+  );
+  return (
+    <>
+      {agents.map((agent) => (
+        <AgentAttention key={agent.key} agentRef={agent} onReport={report} />
+      ))}
+      {/* The header's flex gap (4) separates the marker from the icon; 3 on the right keeps the
+          marker-to-name distance at the rows' 7. */}
+      <AttentionDot attention={attention} theme={theme} spacing={3} />
+    </>
+  );
+}
+
+/**
  * Project header: press toggles the session list (animated by the caller); between the name and
  * the edge sits the per-project sort button (opens a menu); "+" at the far right creates a workspace.
  */
@@ -412,6 +455,7 @@ export function ProjectHeading({
           color={theme.colors.foregroundMuted}
         />
         <ProjectIcon project={reference} displayName={project.displayName} size={14} />
+        <ProjectMarker projectKey={reference.key} theme={theme} />
         <Text numberOfLines={1} style={labelStyle}>
           {project.displayName}
         </Text>

@@ -56179,11 +56179,25 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var import_react33 = __toESM(require_react());
   var import_jsx_runtime22 = __toESM(require_jsx_runtime());
   var MARKER_SIZE = 12;
+  var MARKER_SPACING = 7;
+  var ATTENTION_LABEL = {
+    running: "Running",
+    finished: "Unread answer",
+    problem: "Needs attention",
+    "read-problem": "Read, had an error",
+    read: "Read"
+  };
   function attentionOf(agent) {
     if (agent.status === "running" || agent.status === "initializing") return "running";
     const problem = agent.status === "error" || agent.attentionReason !== null && agent.attentionReason !== "finished";
     if (agent.requiresAttention) return problem ? "problem" : "finished";
     return problem ? "read-problem" : "read";
+  }
+  var RANK = { problem: 0, running: 1, finished: 2, "read-problem": 3, read: 4 };
+  function projectAttention(states) {
+    let best = "read";
+    for (const state of states) if (RANK[state] < RANK[best]) best = state;
+    return best;
   }
   var RUNNING_COLOR = "#4fa3ff";
   var UNREAD_SUCCESS_COLOR = "#35e07a";
@@ -56200,7 +56214,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }, [value]);
     return value;
   }
-  function ChaseSquares({ color, size = MARKER_SIZE }) {
+  function ChaseSquares({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
     const step = 1e3 / 3;
     const tick = useLoop(
       (value) => Animated_default2.loop(
@@ -56235,9 +56249,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         ring
       );
     });
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7 }, accessibilityLabel: "Running", children: rings });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: spacing }, accessibilityLabel: ATTENTION_LABEL.running, children: rings });
   }
-  function Pulse({ color, size = MARKER_SIZE }) {
+  function Pulse({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
     const opacity = useLoop(
       (value) => Animated_default2.loop(
         Animated_default2.sequence([
@@ -56248,14 +56262,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       1800
     );
     const inset = size / 6;
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      Animated_default2.View,
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      View,
       {
-        style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
+        style: { width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" },
+        accessibilityLabel: ATTENTION_LABEL.finished,
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+          Animated_default2.View,
+          {
+            style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
+          }
+        )
       }
-    ) });
+    );
   }
-  function Blink({ color, size = MARKER_SIZE }) {
+  function Blink({ color, size = MARKER_SIZE, spacing = MARKER_SPACING }) {
     const opacity = useLoop(
       (value) => Animated_default2.loop(
         Animated_default2.sequence([
@@ -56266,30 +56287,47 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       520
     );
     const inset = size / 6;
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
-      Animated_default2.View,
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      View,
       {
-        style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
+        style: { width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" },
+        accessibilityLabel: ATTENTION_LABEL.problem,
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+          Animated_default2.View,
+          {
+            style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color, opacity }
+          }
+        )
       }
-    ) });
+    );
   }
-  function Dot({ color, size = MARKER_SIZE }) {
+  function Dot({ color, size = MARKER_SIZE, spacing = MARKER_SPACING, label = ATTENTION_LABEL.read }) {
     const inset = size / 6;
-    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size, height: size, marginRight: 7, justifyContent: "center", alignItems: "center" }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color } }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
+      View,
+      {
+        style: { width: size, height: size, marginRight: spacing, justifyContent: "center", alignItems: "center" },
+        accessibilityLabel: label,
+        children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(View, { style: { width: size - inset * 2, height: size - inset * 2, borderRadius: 1.5, backgroundColor: color } })
+      }
+    );
+  }
+  function AttentionDot({ attention, theme: theme2, spacing }) {
+    switch (attention) {
+      case "running":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseSquares, { color: RUNNING_COLOR, spacing });
+      case "finished":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: UNREAD_SUCCESS_COLOR, spacing });
+      case "problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blink, { color: theme2.colors.statusDanger, spacing });
+      case "read-problem":
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_PROBLEM_COLOR, spacing, label: ATTENTION_LABEL["read-problem"] });
+      default:
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_COLOR, spacing });
+    }
   }
   function AgentStatusDot({ agent, theme: theme2 }) {
-    switch (attentionOf(agent)) {
-      case "running":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ChaseSquares, { color: RUNNING_COLOR });
-      case "finished":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Pulse, { color: UNREAD_SUCCESS_COLOR });
-      case "problem":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Blink, { color: theme2.colors.statusDanger });
-      case "read-problem":
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_PROBLEM_COLOR });
-      default:
-        return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Dot, { color: READ_COLOR });
-    }
+    return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(AttentionDot, { attention: attentionOf(agent), theme: theme2 });
   }
   var workspaceColor = {
     running: "accent",
@@ -56706,6 +56744,31 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     if (!agent) return null;
     return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(AgentStatusDot, { agent, theme: theme2 });
   }
+  function AgentAttention({ agentRef, onReport }) {
+    const agent = useAgent(agentRef);
+    const state = agent ? attentionOf(agent) : null;
+    (0, import_react35.useLayoutEffect)(() => {
+      if (state) onReport(agentRef.key, state);
+    }, [agentRef.key, state, onReport]);
+    return null;
+  }
+  function ProjectMarker({ projectKey, theme: theme2 }) {
+    const members2 = useWorkspaces({ where: (workspace) => workspace.project?.key === projectKey });
+    const memberKeys = (0, import_react35.useMemo)(() => new Set(members2.map((member) => member.key)), [members2]);
+    const agents = useAgents({ where: (agent) => !agent.parentAgent && memberKeys.has(agent.workspace.key) });
+    const [states, setStates] = (0, import_react35.useState)({});
+    const report = (0, import_react35.useCallback)((key, state) => {
+      setStates((prev) => prev[key] === state ? prev : { ...prev, [key]: state });
+    }, []);
+    const attention = (0, import_react35.useMemo)(
+      () => projectAttention(agents.map((agent) => states[agent.key]).filter((state) => state !== void 0)),
+      [agents, states]
+    );
+    return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(import_jsx_runtime24.Fragment, { children: [
+      agents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(AgentAttention, { agentRef: agent, onReport: report }, agent.key)),
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(AttentionDot, { attention, theme: theme2, spacing: 3 })
+    ] });
+  }
   function ProjectHeading({
     reference,
     view,
@@ -56769,6 +56832,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
                   }
                 ),
                 /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectIcon, { project: reference, displayName: project.displayName, size: 14 }),
+                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(ProjectMarker, { projectKey: reference.key, theme: theme2 }),
                 /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Text, { numberOfLines: 1, style: labelStyle, children: project.displayName })
               ]
             }

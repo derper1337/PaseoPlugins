@@ -1,16 +1,18 @@
 # Тестовый стенд
 
 СТАТУС: работает. Стенд собран и гонялся в браузере Paseo (tab via browser_new_tab),
-регрессионные проверки drag&drop/рендера пройдены 2026-12-28; headless-прогон `test/e2e.mjs` — 2026-12-30.
+регрессионные проверки drag&drop/рендера пройдены 2026-12-28; DOM-прогон `test/e2e.mjs` — 2026-12-30.
 Кнопка `→ Manage sections` вверху сайдбара переключает стенд на экран менеджера. Перезапуск:
 
     node test/build.mjs
-    python3 -m http.server 8123 -d test   # http://127.0.0.1:8123/
-    node test/e2e.mjs                     # headless-регрессия (правое меню, скрытие проекта, менеджер)
+    node test/e2e.mjs                     # DOM-регрессия в jsdom: 42 проверки, без браузера и системных библиотек
+    python3 -m http.server 8123 -d test   # http://127.0.0.1:8123/ — только для просмотра руками
 
-`test/e2e.mjs` гоняет стенд через playwright-core (headless chromium из ~/.cache/ms-playwright),
-путь к playwright-core — в PLAYWRIGHT_CORE (по умолчанию ../../CogmindTheme/node_modules).
-Это способ проверять стенд без интерактивных браузерных инструментов.
+`test/e2e.mjs` рендерит `dist/bundle.js` в jsdom (devDependency) и гоняет его DOM-событиями
+(правое меню, скрытие проекта, менеджер, маркеры проектов). Проверяет структуру, состояние и
+поведение — но не layout. Для layout есть `test/e2e.browser.mjs` (playwright-core + headless
+chromium; путь к playwright-core — в PLAYWRIGHT_CORE, по умолчанию ../../CogmindTheme/node_modules);
+он нужен только когда браузер в системе есть.
 
 Симуляция драга — MouseEvent (mousedown на строке / mousemove на document / mouseup),
 НЕ PointerEvent: RNW 0.22 ResponderSystem слушает только mouse/touch.
