@@ -81,12 +81,30 @@ const CLAIM_DISTANCE = 4;
  * same space. `pageX/pageY` include document scroll and would miss when the app shell
  * is scrolled; `clientX/clientY` are always viewport-relative.
  */
+interface TouchLike {
+  clientX?: number;
+  clientY?: number;
+  pageX?: number;
+  pageY?: number;
+}
+/** First touch of a native touch event; null for mouse, pen and keyboard events. */
+export function firstTouch(nativeEvent: unknown): TouchLike | null {
+  const raw = nativeEvent as { changedTouches?: ArrayLike<TouchLike>; touches?: ArrayLike<TouchLike> } | null;
+  return raw?.changedTouches?.[0] ?? raw?.touches?.[0] ?? null;
+}
+
+/** Window coordinates of a pointer, as RNW delivers it: directly on mouse/pen events, on the touch for touch events. */
+export function pointerPosition(nativeEvent: unknown): { x: number; y: number } {
+  const raw = (nativeEvent ?? {}) as TouchLike;
+  const touch = firstTouch(nativeEvent);
+  return {
+    x: touch?.clientX ?? raw.clientX ?? touch?.pageX ?? raw.pageX ?? 0,
+    y: touch?.clientY ?? raw.clientY ?? touch?.pageY ?? raw.pageY ?? 0,
+  };
+}
+
 function pointerOf(event: GestureResponderEvent): { x: number; y: number } {
-  const raw = event.nativeEvent as unknown as { clientX?: number; clientY?: number; pageX?: number; pageY?: number };
-  if (typeof raw.clientX === "number" && typeof raw.clientY === "number") {
-    return { x: raw.clientX, y: raw.clientY };
-  }
-  return { x: raw.pageX ?? 0, y: raw.pageY ?? 0 };
+  return pointerPosition(event.nativeEvent);
 }
 
 export function useDragController(onDrop: DropDropHandler): DragController {

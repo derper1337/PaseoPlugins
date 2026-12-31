@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import { Icon, ProjectIcon } from "@getpaseo/plugin/client/ui";
 import {
   useAgent,
@@ -26,8 +26,22 @@ import {
 import { AgentStatusDot, StatusDot, StatusTriangle, attentionOf, projectAttention, type Attention } from "./status";
 import { RenameField } from "./menu";
 import { attachContextMenu } from "./web";
+import { pointerPosition } from "./drag";
 
 /** A divider line with a caption: `──── ▾ icon Title 3 ────`. Draggable; optionally a drop zone. */
+/**
+ * Press handler for a header that doubles as a drag handle. Outside compact layout the drag
+ * responder owns the gesture and reports taps through `onTap`, so this handler serves compact
+ * layout, the keyboard and assistive clicks (detail 0) only — one click never toggles twice.
+ * RNW hands the keyboard path the native KeyboardEvent itself, without `nativeEvent`.
+ */
+function headerPress(onActivate: () => void, compact: boolean, handleOwnsGesture: boolean) {
+  return (event: GestureResponderEvent) => {
+    const native = (event.nativeEvent ?? event) as { type?: string; detail?: number };
+    if (!handleOwnsGesture || compact || native.type === "keyup" || native.detail === 0) onActivate();
+  };
+}
+
 export function DividerHeader({
   title,
   icon,
@@ -82,8 +96,15 @@ export function DividerHeader({
     [theme],
   );
   const counter = useMemo(() => ({ color: theme.colors.foregroundMuted, fontSize: 11 }), [theme]);
+  // Without a drag handle the Pressable is the header's only interactive element and carries its
+  // role; with one, the wrapping View does, and a button must not nest in a button.
+  const headerRole = dragPayload
+    ? {}
+    : { accessibilityRole: "button" as const, accessibilityLabel: `Toggle section ${title}`, accessibilityState: { expanded: !collapsed } };
   const content = (
     <Pressable
+      {...headerRole}
+      onPress={headerPress(onToggle, view.layout.compact, dragPayload != null)}
       style={(state: { pressed: boolean; hovered?: boolean }) => ({
         flexDirection: "row",
         alignItems: "center",
@@ -127,6 +148,7 @@ export function DividerHeader({
       testID={`divider-${title.replace(/\s+/g, "-")}`}
       accessibilityRole="button"
       accessibilityLabel={`Toggle section ${title}`}
+      accessibilityState={{ expanded: !collapsed }}
       style={{ cursor: "pointer" as const }}
     >
       {content}
@@ -190,10 +212,21 @@ export function WorkspaceRow({
   };
   const paseo = usePaseo();
   const [archiveError, setArchiveError] = useState<string | null>(null);
-  const open = useCallback(
-    () => view.navigation.openWorkspace(reference),
-    [view.navigation, reference],
-  );
+  // Press arbitration. Outside compact layout the drag responder owns every gesture on the row
+  // (capture phase), so it reports taps through `onTap`; the Pressable's own `onPress` then serves
+  // compact layout, the keyboard and assistive clicks (detail 0) only — a mouse click would otherwise
+  // open the session twice. A long press is a `contextmenu` with the primary button: the release that
+  // follows must not count as a tap, so the next open attempt is swallowed once. A fresh primary
+  // pointerdown clears that, so a swallow can never outlive the gesture (and never eats a later tap).
+  const swallowOpenUntil = useRef(0);
+  const pointerType = useRef("mouse");
+  const open = useCallback(() => {
+    if (swallowOpenUntil.current !== 0) {
+      swallowOpenUntil.current = 0;
+      return;
+    }
+    view.navigation.openWorkspace(reference);
+  }, [view.navigation, reference]);
   // Middle-click: archive the session's workspace. Running sessions are left alone so a stray
   // click never kills live work. A blocked archive (warnings) surfaces its message under the row.
   const archive = useCallback(() => {
@@ -215,10 +248,12 @@ export function WorkspaceRow({
   const onPointerDown = useCallback(
     (event: {
       preventDefault?: () => void;
-      nativeEvent: { button?: number; preventDefault?: () => void };
+      nativeEvent: { button?: number; pointerType?: string; preventDefault?: () => void };
     }) => {
       const button = event.nativeEvent.button;
+      if (event.nativeEvent.pointerType) pointerType.current = event.nativeEvent.pointerType;
       if (button === 0) {
+        swallowOpenUntil.current = 0;
         closeMenu?.();
         return;
       }
@@ -229,15 +264,36 @@ export function WorkspaceRow({
     },
     [archive, closeMenu],
   );
-  // Right button: a `contextmenu` listener on the row's own DOM node. It must stop propagation,
-  // otherwise the event reaches the Electron shell, which shows its native Copy/Paste menu.
+  // Context menu: a `contextmenu` listener on the row's own DOM node. It must stop propagation,
+  // otherwise the event reaches the Electron shell, which shows its native Copy/Paste menu. It also
+  // covers touch and pen long presses wherever the browser emits `contextmenu` for them, including
+  // layouts where the Pressable never gets the responder and RNW's own long-press timer never runs.
   const rowRef = useRef<ComponentRef<typeof View> | null>(null);
   useEffect(() => {
     const node = rowRef.current;
     if (!node || !attachContextMenu) return;
-    const detach = attachContextMenu(node, (position) => openMenu(reference, position));
+    const detach = attachContextMenu(node, (position, button) => {
+      // Not a right mouse click: the pointer is still down and its release must not open the session.
+      if (button !== 2 || pointerType.current === "touch") swallowOpenUntil.current = Date.now();
+      openMenu(reference, position);
+    });
     return detach;
   }, [openMenu, reference]);
+  // Long press where RNW owns the gesture (compact layout): its native event is the touchstart, so the
+  // position lives on the touch, not on the event.
+  // RNW is inconsistent about what it hands `onLongPress`/`onPress`: the responder and click paths
+  // pass a synthetic event, the keyboard path the native KeyboardEvent itself.
+  const longPress = useCallback(
+    (event: { nativeEvent?: unknown }) => openMenu(reference, pointerPosition(event.nativeEvent ?? event)),
+    [openMenu, reference],
+  );
+  const press = useCallback(
+    (event: GestureResponderEvent) => {
+      const native = (event.nativeEvent ?? event) as { type?: string; detail?: number };
+      if (view.layout.compact || native.type === "keyup" || native.detail === 0) open();
+    },
+    [view.layout.compact, open],
+  );
   const label = displayLabel(workspace, reference.id);
   const theme = view.theme;
   const style = useMemo(
@@ -262,6 +318,8 @@ export function WorkspaceRow({
       flexGrow: 1,
       flexBasis: "auto" as const,
       alignSelf: "stretch" as const,
+      // A long press must not start a text selection (the browser would show its own copy menu).
+      userSelect: "none" as const,
     }),
     [],
   );
@@ -278,6 +336,8 @@ export function WorkspaceRow({
       style={{ flexDirection: "row", alignItems: "center", opacity: dragging ? 0.45 : 1, flexGrow: 1 }}
     >
       <Pressable
+        onPress={press}
+        onLongPress={longPress}
         style={(state: { pressed: boolean; hovered?: boolean }) => [
           row,
           {
@@ -433,7 +493,7 @@ export function ProjectHeading({
         accessibilityRole="button"
         accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${project.displayName}`}
         accessibilityState={{ expanded: !collapsed }}
-        onPress={controller && dragPayload ? undefined : onToggle}
+        onPress={headerPress(onToggle, view.layout.compact, controller != null && dragPayload != null)}
         style={(state: { pressed: boolean; hovered?: boolean }) => ({
           flexDirection: "row",
           alignItems: "center",

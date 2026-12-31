@@ -55941,12 +55941,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   var import_react32 = __toESM(require_react());
   var import_jsx_runtime21 = __toESM(require_jsx_runtime());
   var CLAIM_DISTANCE = 4;
+  function firstTouch(nativeEvent) {
+    const raw = nativeEvent;
+    return raw?.changedTouches?.[0] ?? raw?.touches?.[0] ?? null;
+  }
+  function pointerPosition(nativeEvent) {
+    const raw = nativeEvent ?? {};
+    const touch = firstTouch(nativeEvent);
+    return {
+      x: touch?.clientX ?? raw.clientX ?? touch?.pageX ?? raw.pageX ?? 0,
+      y: touch?.clientY ?? raw.clientY ?? touch?.pageY ?? raw.pageY ?? 0
+    };
+  }
   function pointerOf(event2) {
-    const raw = event2.nativeEvent;
-    if (typeof raw.clientX === "number" && typeof raw.clientY === "number") {
-      return { x: raw.clientX, y: raw.clientY };
-    }
-    return { x: raw.pageX ?? 0, y: raw.pageY ?? 0 };
+    return pointerPosition(event2.nativeEvent);
   }
   function useDragController(onDrop) {
     const dbg = (tag, extra) => {
@@ -56519,7 +56527,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const listener = (event2) => {
       event2.preventDefault?.();
       event2.stopPropagation?.();
-      open2({ x: event2.clientX ?? 0, y: event2.clientY ?? 0 });
+      open2({ x: event2.clientX ?? 0, y: event2.clientY ?? 0 }, typeof event2.button === "number" ? event2.button : null);
     };
     el.addEventListener("contextmenu", listener);
     return () => el.removeEventListener?.("contextmenu", listener);
@@ -56547,6 +56555,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 
   // client/rows.tsx
   var import_jsx_runtime24 = __toESM(require_jsx_runtime());
+  function headerPress(onActivate, compact, handleOwnsGesture) {
+    return (event2) => {
+      const native = event2.nativeEvent ?? event2;
+      if (!handleOwnsGesture || compact || native.type === "keyup" || native.detail === 0) onActivate();
+    };
+  }
   function DividerHeader({
     title,
     icon,
@@ -56583,9 +56597,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       [theme2]
     );
     const counter = (0, import_react35.useMemo)(() => ({ color: theme2.colors.foregroundMuted, fontSize: 11 }), [theme2]);
+    const headerRole = dragPayload ? {} : { accessibilityRole: "button", accessibilityLabel: `Toggle section ${title}`, accessibilityState: { expanded: !collapsed } };
     const content = /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
       MemoedPressable,
       {
+        ...headerRole,
+        onPress: headerPress(onToggle, view.layout.compact, dragPayload != null),
         style: (state) => ({
           flexDirection: "row",
           alignItems: "center",
@@ -56629,6 +56646,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         testID: `divider-${title.replace(/\s+/g, "-")}`,
         accessibilityRole: "button",
         accessibilityLabel: `Toggle section ${title}`,
+        accessibilityState: { expanded: !collapsed },
         style: { cursor: "pointer" },
         children: content
       }
@@ -56676,10 +56694,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     };
     const paseo = usePaseo();
     const [archiveError, setArchiveError] = (0, import_react35.useState)(null);
-    const open2 = (0, import_react35.useCallback)(
-      () => view.navigation.openWorkspace(reference),
-      [view.navigation, reference]
-    );
+    const swallowOpenUntil = (0, import_react35.useRef)(0);
+    const pointerType = (0, import_react35.useRef)("mouse");
+    const open2 = (0, import_react35.useCallback)(() => {
+      if (swallowOpenUntil.current !== 0) {
+        swallowOpenUntil.current = 0;
+        return;
+      }
+      view.navigation.openWorkspace(reference);
+    }, [view.navigation, reference]);
     const archive = (0, import_react35.useCallback)(() => {
       if (isRunning) return;
       setArchiveError(null);
@@ -56692,7 +56715,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     const onPointerDown = (0, import_react35.useCallback)(
       (event2) => {
         const button = event2.nativeEvent.button;
+        if (event2.nativeEvent.pointerType) pointerType.current = event2.nativeEvent.pointerType;
         if (button === 0) {
+          swallowOpenUntil.current = 0;
           closeMenu?.();
           return;
         }
@@ -56707,9 +56732,23 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     (0, import_react35.useEffect)(() => {
       const node2 = rowRef.current;
       if (!node2 || !attachContextMenu) return;
-      const detach = attachContextMenu(node2, (position) => openMenu(reference, position));
+      const detach = attachContextMenu(node2, (position, button) => {
+        if (button !== 2 || pointerType.current === "touch") swallowOpenUntil.current = Date.now();
+        openMenu(reference, position);
+      });
       return detach;
     }, [openMenu, reference]);
+    const longPress = (0, import_react35.useCallback)(
+      (event2) => openMenu(reference, pointerPosition(event2.nativeEvent ?? event2)),
+      [openMenu, reference]
+    );
+    const press = (0, import_react35.useCallback)(
+      (event2) => {
+        const native = event2.nativeEvent ?? event2;
+        if (view.layout.compact || native.type === "keyup" || native.detail === 0) open2();
+      },
+      [view.layout.compact, open2]
+    );
     const label = displayLabel(workspace, reference.id);
     const theme2 = view.theme;
     const style = (0, import_react35.useMemo)(
@@ -56733,7 +56772,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         borderRadius: 6,
         flexGrow: 1,
         flexBasis: "auto",
-        alignSelf: "stretch"
+        alignSelf: "stretch",
+        // A long press must not start a text selection (the browser would show its own copy menu).
+        userSelect: "none"
       }),
       []
     );
@@ -56753,6 +56794,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
             MemoedPressable,
             {
+              onPress: press,
+              onLongPress: longPress,
               style: (state) => [
                 row,
                 {
@@ -56858,7 +56901,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
               accessibilityRole: "button",
               accessibilityLabel: `${collapsed ? "Expand" : "Collapse"} ${project.displayName}`,
               accessibilityState: { expanded: !collapsed },
-              onPress: controller && dragPayload ? void 0 : onToggle,
+              onPress: headerPress(onToggle, view.layout.compact, controller != null && dragPayload != null),
               style: (state) => ({
                 flexDirection: "row",
                 alignItems: "center",
@@ -58318,9 +58361,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   globalThis.__addBareWorkspace = __addBareWorkspace;
   function App() {
     const [screen, setScreen] = (0, import_react39.useState)("sidebar");
+    const [compact, setCompact] = (0, import_react39.useState)(false);
     const viewProps = {
       theme,
-      layout: { compact: false, platform: "web" },
+      layout: { compact, platform: "web" },
       active: { workspace: null, agent: null },
       navigation,
       dismiss: () => {
@@ -58333,6 +58377,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { flexDirection: "row", height: "100vh", backgroundColor: "#101010" }, children: [
       /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }, children: [
         /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { id: "toggle-screen", onClick: () => setScreen((s) => s === "sidebar" ? "manage" : "sidebar"), style: { margin: 6, fontSize: 11 }, children: screen === "sidebar" ? "\u2192 Manage sections" : "\u2192 Sidebar" }),
+        /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("button", { id: "toggle-compact", onClick: () => setCompact((c) => !c), style: { margin: 6, fontSize: 11 }, children: [
+          "compact: ",
+          compact ? "on" : "off"
+        ] }),
         screen === "sidebar" ? /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SectionsView, { ...viewProps }) : /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(SectionsManagerScreen, { ...viewProps })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)(View, { style: { flex: 1, padding: 12 }, children: [

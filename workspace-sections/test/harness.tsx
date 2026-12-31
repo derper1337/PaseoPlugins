@@ -54,9 +54,10 @@ const SectionsView = createSectionsView((id) => console.log("openSettings", id))
 
 function App() {
   const [screen, setScreen] = useState<"sidebar" | "manage">("sidebar");
+  const [compact, setCompact] = useState(false);
   const viewProps: any = {
     theme,
-    layout: { compact: false, platform: "web" },
+    layout: { compact, platform: "web" },
     active: { workspace: null, agent: null },
     navigation,
     dismiss: () => {},
@@ -69,6 +70,9 @@ function App() {
       <View style={{ width: 360, borderRightWidth: 1, borderRightColor: "#333", backgroundColor: theme.colors.surface0 }}>
         <button id="toggle-screen" onClick={() => setScreen((s) => (s === "sidebar" ? "manage" : "sidebar"))} style={{ margin: 6, fontSize: 11 }}>
           {screen === "sidebar" ? "→ Manage sections" : "→ Sidebar"}
+        </button>
+        <button id="toggle-compact" onClick={() => setCompact((c) => !c)} style={{ margin: 6, fontSize: 11 }}>
+          compact: {compact ? "on" : "off"}
         </button>
         {screen === "sidebar" ? <SectionsView {...viewProps} /> : <SectionsManagerScreen {...viewProps} />}
       </View>

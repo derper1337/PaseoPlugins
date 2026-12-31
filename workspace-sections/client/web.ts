@@ -25,6 +25,8 @@ interface MinimalEvent {
   stopPropagation?: () => void;
   clientX?: number;
   clientY?: number;
+  /** Mouse button: 2 for a right click; 0 for a touch or pen long press (and the keyboard Menu key). */
+  button?: number;
 }
 
 /**
@@ -32,7 +34,7 @@ interface MinimalEvent {
  * function, or `null` off the web platform so callers can skip the ref entirely.
  */
 export const attachContextMenu:
-  | ((node: unknown, open: (position: ContextPosition) => void) => () => void)
+  | ((node: unknown, open: (position: ContextPosition, button: number | null) => void) => () => void)
   | null =
   Platform.OS === "web"
     ? (node, open) => {
@@ -41,7 +43,7 @@ export const attachContextMenu:
         const listener = (event: MinimalEvent) => {
           event.preventDefault?.();
           event.stopPropagation?.();
-          open({ x: event.clientX ?? 0, y: event.clientY ?? 0 });
+          open({ x: event.clientX ?? 0, y: event.clientY ?? 0 }, typeof event.button === "number" ? event.button : null);
         };
         el.addEventListener("contextmenu", listener);
         return () => el.removeEventListener?.("contextmenu", listener);
